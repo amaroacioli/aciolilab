@@ -12,6 +12,7 @@ import Clientes from "./pages/Clientes";
 import Entrega from "./pages/Entrega";
 import InstagramCallback from "./pages/InstagramCallback";
 import Contact from "./pages/Contact";
+import AnamneseEduarda from "./pages/AnamneseEduarda";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -34,6 +35,7 @@ const App = () => (
           <Route path="/entregas/:slug" element={<Entrega />} />
           <Route path="/instagram/callback" element={<InstagramCallback />} />
           <Route path="/contato" element={<Contact />} />
+          <Route path="/anamnese/eduarda-azoubel" element={<AnamneseEduarda />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
