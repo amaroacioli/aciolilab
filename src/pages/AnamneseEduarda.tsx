@@ -52,7 +52,6 @@ export default function AnamneseEduarda() {
         </div>
       </section>
       <footer className="site-footer"><span>ACIOLI CO. <span className="footer-separator">—</span> IDEIAS QUE MOVEM MARCAS.</span><a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">+55 81 99634-5523</a></footer>
-      <span className="side-index" aria-hidden="true">RECIFE · BRASIL</span>
       <style>{`.anamnese-hero{align-items:start}.anamnese-hero .hero-copy{position:sticky;top:40px;padding-top:28px}.anamnese-panel{padding-top:32px}.anamnese-panel .form-subtitle{margin-bottom:24px}.anamnese-field{margin-bottom:19px}.anamnese-field label{display:flex;gap:9px;align-items:flex-start;line-height:1.55}.question-number{flex:none;color:#9a9b91;font-size:9px;letter-spacing:.08em}.anamnese-field textarea{display:block;width:100%;min-height:72px;margin-top:8px;padding:11px 12px;border:1px solid var(--contact-line);border-radius:0;outline:none;resize:vertical;background:transparent;color:var(--contact-navy);font:12px/1.6 Arial,sans-serif;transition:border-color .2s ease,box-shadow .2s ease}.anamnese-field textarea::placeholder{color:#9a9b91}.anamnese-field textarea:focus{border-color:var(--contact-navy);box-shadow:0 0 0 2px rgba(1,29,68,.1)}@media(max-width:650px){.anamnese-hero .hero-copy{position:static;padding-top:0}}`}</style>
     </main>
   );
