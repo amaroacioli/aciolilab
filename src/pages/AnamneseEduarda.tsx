@@ -4,13 +4,13 @@ import "./Contact.css";
 
 const whatsappNumber = "5581996345523";
 const questions = [
-  { name: "experience", label: "Tu já atua como psicóloga ou está começando a construir tua presença profissional agora?", placeholder: "Conta um pouco sobre o teu momento profissional" },
-  { name: "specialty", label: "Qual é a tua área de atuação dentro da psicologia? Clínica, infantil, adolescentes, adultos, casais ou alguma abordagem específica?", placeholder: "Ex.: clínica, adultos e abordagem..." },
-  { name: "brand", label: "Como tu gostaria que as pessoas enxergassem tua marca? Algo mais acolhedor e humanizado, sofisticado e elegante, moderno e minimalista ou uma mistura dessas características?", placeholder: "Descreve a sensação que tu quer transmitir" },
-  { name: "colors", label: "Tu tem alguma preferência de cores? Ou alguma cor que não gostaria de utilizar de jeito nenhum?", placeholder: "Cores que gosta ou prefere evitar" },
-  { name: "references", label: "Existe alguma identidade visual de psicóloga ou outra marca que tu admira e gostaria de usar como referência?", placeholder: "Links, nomes ou referências" },
-  { name: "applications", label: "Onde tu pretende utilizar essa identidade? Instagram, consultório, cartões, receituários, materiais profissionais, site etc.", placeholder: "Conta onde a identidade vai aparecer" },
-  { name: "memory", label: "Algum objeto ou momento que te marcou durante a formação como psi?", placeholder: "Pode ser uma lembrança, objeto ou história" },
+  { name: "experience", label: "Tu já atende como psicóloga ou ainda tá começando a construir tua presença profissional?", placeholder: "Me conta um pouco" },
+  { name: "specialty", label: "Em que área da psicologia tu atua? Clínica, infantil, adolescentes, adultos, casais… Tem alguma abordagem específica?", placeholder: "Pode listar tuas áreas e abordagens" },
+  { name: "brand", label: "Como tu quer que as pessoas enxerguem tua marca? Mais acolhedora e próxima, sofisticada, moderna e minimalista… ou um pouco de cada?", placeholder: "Que impressão tu quer passar?" },
+  { name: "colors", label: "Tem alguma cor que tu gosta ou gostaria de usar? E alguma que prefere evitar?", placeholder: "Cores que tu curte ou não quer usar" },
+  { name: "references", label: "Tem alguma psicóloga ou marca cuja identidade visual tu admira? Se tiver, manda o nome ou um link.", placeholder: "Nome, link ou perfil do Instagram" },
+  { name: "applications", label: "Onde tu pretende usar tua identidade visual? Instagram, consultório, cartões, receituários, site…", placeholder: "Pode marcar tudo que vier à cabeça" },
+  { name: "memory", label: "Tem algum objeto ou lembrança da tua formação como psi que ficou contigo?", placeholder: "Vale uma história, um objeto ou um momento" },
 ];
 
 export default function AnamneseEduarda() {
@@ -18,7 +18,7 @@ export default function AnamneseEduarda() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const answers = questions.map((question, index) => `${index + 1}. ${question.label}\n${String(data.get(question.name) || "").trim()}`).join("\n\n");
-    const message = `Oi! Aqui estão minhas respostas para o formulário de identidade visual.\n\n${answers}\n\nObrigada!`;
+    const message = `Oi! Preenchi o formulário da minha identidade visual 😊\n\n${answers}\n\nObrigada!`;
     window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
   }
 
@@ -27,18 +27,18 @@ export default function AnamneseEduarda() {
       <svg aria-hidden="true" className="filter-definitions"><defs><filter id="acioli-logo-navy" colorInterpolationFilters="sRGB"><feColorMatrix values="0 0 0 0 0.0039 0 0 0 0 0.1137 0 0 0 0 0.2667 -0.3333 -0.3333 -0.3333 1 0" /></filter></defs></svg>
       <header className="site-header">
         <a className="brand" href="/" aria-label="Acioli CO — início"><img src="/acioli-logo.png" alt="Acioli CO" /></a>
-        <a className="header-link" href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">Fale com a gente <ArrowUpRight aria-hidden="true" size={16} /></a>
+        <a className="header-link" href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">Chama a gente <ArrowUpRight aria-hidden="true" size={16} /></a>
       </header>
       <section className="contact-hero anamnese-hero" aria-labelledby="contact-title">
         <div className="hero-copy">
-          <h1 id="contact-title">Vamos dar<br />forma à tua<br /><em>presença.</em></h1>
-          <p className="intro">Esse espaço é pra gente conhecer tua história, teu trabalho e o que tu imagina para a tua marca.</p>
-          <div className="contact-note"><span className="note-line" aria-hidden="true" /><p>Responde com calma.<br />No final, tu envia tudo pelo WhatsApp.</p></div>
+          <h1 id="contact-title">Tua marca,<br />com a tua<br /><em>cara.</em></h1>
+          <p className="intro">Eduarda, queremos conhecer um pouco da tua história e do jeito que tu imagina a tua marca. Responde no teu tempo — pode escrever como se estivesse conversando com a gente.</p>
+          <div className="contact-note"><span className="note-line" aria-hidden="true" /><p>No final, tu manda tudo<br />pra gente pelo WhatsApp.</p></div>
         </div>
         <div className="form-panel anamnese-panel">
-          <div className="panel-heading"><span className="step-label">ANAMNESE · EDUARDA</span><span className="step-number">01 <span>/ 01</span></span></div>
-          <h2>Um pouco sobre ti</h2>
-          <p className="form-subtitle">Não existe resposta certa — queremos conhecer o teu olhar.</p>
+          <div className="panel-heading"><span className="step-label">PRAZER, EDUARDA</span><span className="step-number">01 <span>/ 01</span></span></div>
+          <h2>Vamos conversar?</h2>
+          <p className="form-subtitle">Não precisa pensar demais. Queremos ouvir de ti.</p>
           <form onSubmit={handleSubmit}>
             {questions.map((question, index) => (
               <div className="anamnese-field" key={question.name}>
@@ -46,9 +46,9 @@ export default function AnamneseEduarda() {
                 <textarea id={`eduarda-${question.name}`} name={question.name} placeholder={question.placeholder} rows={3} required />
               </div>
             ))}
-            <button type="submit">Enviar respostas pelo WhatsApp <MoveUpRight aria-hidden="true" size={18} /></button>
+            <button type="submit">Mandar respostas no WhatsApp <MoveUpRight aria-hidden="true" size={18} /></button>
           </form>
-          <p className="privacy-note">Tu será direcionada para o WhatsApp com as respostas organizadas em uma mensagem.</p>
+          <p className="privacy-note">As respostas vão aparecer organizadinhas numa mensagem pra gente no WhatsApp.</p>
         </div>
       </section>
       <footer className="site-footer"><span>ACIOLI CO. <span className="footer-separator">—</span> IDEIAS QUE MOVEM MARCAS.</span><a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer">+55 81 99634-5523</a></footer>
