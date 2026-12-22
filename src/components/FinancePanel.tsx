@@ -46,6 +46,7 @@ const getSessionError = async (error: { context?: unknown }) => {
 export default function FinancePanel() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selectedMonth, setSelectedMonth] = useState(monthOptions.find(option => option.value === currentMonth)?.value || "2026-01");
+  const [selectedClient, setSelectedClient] = useState("all");
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [client, setClient] = useState("");
@@ -69,7 +70,8 @@ export default function FinancePanel() {
   };
   useEffect(() => { void loadEntries(); }, []);
 
-  const monthEntries = useMemo(() => entries.filter(entry => entry.month === selectedMonth).sort((first, second) => Number(Boolean(first.dueDate)) - Number(Boolean(second.dueDate)) || (first.dueDate || "").localeCompare(second.dueDate || "")), [entries, selectedMonth]);
+  const clients = useMemo(() => [...new Set(entries.filter(entry => entry.month === selectedMonth).map(entry => entry.title).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")), [entries, selectedMonth]);
+  const monthEntries = useMemo(() => entries.filter(entry => entry.month === selectedMonth && (selectedClient === "all" || entry.title === selectedClient)).sort((first, second) => Number(Boolean(first.dueDate)) - Number(Boolean(second.dueDate)) || (first.dueDate || "").localeCompare(second.dueDate || "")), [entries, selectedMonth, selectedClient]);
   const paid = monthEntries.filter(entry => entry.received).reduce((sum, entry) => sum + entry.amount, 0);
   const pending = monthEntries.filter(entry => !entry.received).reduce((sum, entry) => sum + entry.amount, 0);
   const total = paid + pending;
@@ -114,7 +116,10 @@ export default function FinancePanel() {
   return <section className="admin-theme finance-theme space-y-7">
     <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div><p className="text-xs font-mono uppercase tracking-[.2em] text-[#00c868]">GESTÃO FINANCEIRA</p><h2 className="mt-2 text-3xl font-black text-white">Financeiro</h2><p className="mt-2 text-sm text-zinc-400">Acompanhe seus lançamentos e recebimentos por mês.</p></div>
-      <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Mês de referência<select value={selectedMonth} onChange={event => { setSelectedMonth(event.target.value); resetForm(); }} className="mt-2 block min-w-52 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-semibold normal-case text-white outline-none focus:border-[#00c868]">{monthOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Mês de referência<select value={selectedMonth} onChange={event => { setSelectedMonth(event.target.value); setSelectedClient("all"); resetForm(); }} className="mt-2 block min-w-52 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-semibold normal-case text-white outline-none focus:border-[#00c868]">{monthOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+        <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Cliente / lançamento<select value={selectedClient} onChange={event => setSelectedClient(event.target.value)} className="mt-2 block min-w-52 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-semibold normal-case text-white outline-none focus:border-[#00c868]"><option value="all">Todos</option>{clients.map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+      </div>
     </header>
 
     <div className="grid gap-4 sm:grid-cols-3">
