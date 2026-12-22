@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { getAdminToken } from "@/lib/client-deliveries";
 import { showError, showSuccess } from "@/utils/toast";
 
 type Entry = { id: string; title: string; client: string; amount: number; month: string; dueDate: string | null; received: boolean };
@@ -34,7 +35,9 @@ const getSessionError = async (error: { context?: unknown }) => {
   }
   if (detail.code === "ADMIN_SESSION_EXPIRED") {
     sessionStorage.removeItem("acioli_delivery_token");
+    localStorage.removeItem("acioli_delivery_token");
     sessionStorage.removeItem("acioli_admin_auth");
+    localStorage.removeItem("acioli_admin_auth");
   }
   return detail.error || "Não foi possível conectar ao financeiro. Tente novamente.";
 };
@@ -53,7 +56,7 @@ export default function FinancePanel() {
   const [isSaving, setIsSaving] = useState(false);
 
   const request = async (body: Record<string, unknown>) => {
-    const { data, error } = await supabase.functions.invoke("finance", { body, headers: { "x-admin-token": sessionStorage.getItem("acioli_delivery_token") || "" } });
+    const { data, error } = await supabase.functions.invoke("finance", { body, headers: { "x-admin-token": getAdminToken() } });
     if (error) throw new Error(await getSessionError(error));
     return data as { entries?: DatabaseEntry[]; entry?: DatabaseEntry; success?: boolean };
   };

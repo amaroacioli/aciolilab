@@ -63,11 +63,11 @@ serve(async req => {
     const body = await req.json();
     const { action } = body;
     if (action === 'login') {
-      if (typeof body.username !== 'string' || typeof body.password !== 'string' || body.username.length > 100 || body.password.length > 200) return response({ error: 'Credenciais inválidas.' }, 400);
+      if (typeof body.username !== 'string' || typeof body.password !== 'string' || body.username.length > 100 || body.password.length > 200 || (body.rememberMe !== undefined && typeof body.rememberMe !== 'boolean')) return response({ error: 'Credenciais inválidas.' }, 400);
       const { data, error } = await db.rpc('verify_delivery_admin', { p_username: body.username, p_password: body.password });
       if (error) throw error;
       if (!data) return response({ error: 'Usuário ou senha incorretos. Após muitas tentativas, aguarde 15 minutos.' }, 401);
-      const token = await new SignJWT({ role: 'delivery-admin' }).setProtectedHeader({ alg: 'HS256' }).setSubject(body.username).setIssuer('acioli-deliveries').setAudience('delivery-admin').setIssuedAt().setExpirationTime('8h').sign(signingKey);
+      const token = await new SignJWT({ role: 'delivery-admin' }).setProtectedHeader({ alg: 'HS256' }).setSubject(body.username).setIssuer('acioli-deliveries').setAudience('delivery-admin').setIssuedAt().setExpirationTime(body.rememberMe ? '30d' : '8h').sign(signingKey);
       console.info('[client-deliveries] Admin autenticado');
       return response({ token });
     }

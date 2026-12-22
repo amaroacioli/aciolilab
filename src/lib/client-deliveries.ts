@@ -41,10 +41,12 @@ export const normalizeSlug = (value: string) => value.normalize('NFD').replace(/
 export const deliveryLink = (delivery: ClientDelivery) => new URL(`/entregas/${delivery.slug}`, window.location.origin).href;
 export class DeliverySessionError extends Error {}
 
+export const getAdminToken = () => localStorage.getItem('acioli_delivery_token') || sessionStorage.getItem('acioli_delivery_token') || '';
+
 async function request<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('client-deliveries', {
     body,
-    headers: { 'x-admin-token': sessionStorage.getItem('acioli_delivery_token') || '' },
+    headers: { 'x-admin-token': getAdminToken() },
   });
   if (error) {
     let detail: { error?: string; code?: string } = {};
@@ -53,7 +55,9 @@ async function request<T>(body: Record<string, unknown>): Promise<T> {
     }
     if (detail.code === 'ADMIN_SESSION_EXPIRED') {
       sessionStorage.removeItem('acioli_delivery_token');
+      localStorage.removeItem('acioli_delivery_token');
       sessionStorage.removeItem('acioli_admin_auth');
+      localStorage.removeItem('acioli_admin_auth');
       throw new DeliverySessionError(detail.error);
     }
     throw new Error(detail.error || 'Não foi possível conectar ao servidor de entregas. Tente novamente.');
@@ -61,9 +65,12 @@ async function request<T>(body: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-export async function loginDeliveryAdmin(username: string, password: string) {
-  const { token } = await request<{ token: string }>({ action: 'login', username, password });
-  sessionStorage.setItem('acioli_delivery_token', token);
+export async function loginDeliveryAdmin(username: string, password: string, rememberMe = false) {
+  const { token } = await request<{ token: string }>({ action: 'login', username, password, rememberMe });
+  sessionStorage.removeItem('acioli_delivery_token');
+  localStorage.removeItem('acioli_delivery_token');
+  if (rememberMe) localStorage.setItem('acioli_delivery_token', token);
+  else sessionStorage.setItem('acioli_delivery_token', token);
 }
 
 function localDatabase(): Promise<IDBDatabase> {
