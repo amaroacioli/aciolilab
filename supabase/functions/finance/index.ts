@@ -17,9 +17,11 @@ const datePattern = /^20(?:2[6-9]|3[0-5])-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[0
 serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
   if (req.method !== 'POST') return response({ error: 'Método não permitido.' }, 405);
+  let adminUsername = '';
   try {
     const { payload } = await jwtVerify(req.headers.get('x-admin-token') || '', signingKey, { issuer: 'acioli-deliveries', audience: 'delivery-admin', algorithms: ['HS256'] });
     if (payload.role !== 'delivery-admin') return response({ error: 'Acesso negado.' }, 403);
+    adminUsername = typeof payload.sub === 'string' ? payload.sub : 'Admin';
   } catch {
     return response({ error: 'Sua sessão expirou. Entre novamente no painel.', code: 'ADMIN_SESSION_EXPIRED' }, 401);
   }
@@ -36,7 +38,13 @@ serve(async req => {
       if (!entry || (entry.id !== undefined && !uuidPattern.test(entry.id)) || typeof entry.title !== 'string' || !entry.title.trim() || entry.title.length > 180 || typeof entry.client !== 'string' || !entry.client.trim() || entry.client.length > 180 || !Number.isFinite(entry.amount) || entry.amount <= 0 || entry.amount > 9999999999.99 || !monthPattern.test(entry.month) || typeof entry.received !== 'boolean' || (entry.received ? entry.dueDate !== null : entry.dueDate !== null && (typeof entry.dueDate !== 'string' || !datePattern.test(entry.dueDate)))) {
         return response({ error: 'Confira os dados do lançamento e a data de recebimento.' }, 400);
       }
-      const row = { ...(entry.id ? { id: entry.id } : {}), title: entry.title.trim(), client: entry.client.trim(), amount: Math.round(entry.amount * 100) / 100, reference_month: entry.month, due_date: entry.dueDate, received: entry.received };
+      let createdBy = adminUsername;
+      if (entry.id) {
+        const { data: existing, error: existingError } = await db.from('finance_entries').select('created_by').eq('id', entry.id).maybeSingle();
+        if (existingError) throw existingError;
+        createdBy = existing?.created_by || adminUsername;
+      }
+      const row = { ...(entry.id ? { id: entry.id } : {}), title: entry.title.trim(), client: entry.client.trim(), amount: Math.round(entry.amount * 100) / 100, reference_month: entry.month, due_date: entry.dueDate, received: entry.received, created_by: createdBy };
       const { data, error } = await db.from('finance_entries').upsert(row).select().single();
       if (error) throw error;
       return response({ entry: data });
