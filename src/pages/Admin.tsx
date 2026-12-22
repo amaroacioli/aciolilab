@@ -83,7 +83,7 @@ export default function Admin() {
       <header className="flex flex-wrap items-center justify-between gap-5 border-b pb-6">
         <div className="flex min-w-0 items-center gap-5">
           <a className="admin-brand shrink-0" href="/" aria-label="Acioli Lab — início"><img src="/acioli-logo.png" alt="Acioli Lab" className="admin-logo" /></a>
-          <div className="min-w-0 border-l pl-5"><p className="text-xs font-semibold uppercase tracking-[.22em] opacity-60">DASHBOARD</p><h1 className="mt-1">Dashboard</h1><p className="mt-1 text-sm opacity-70">Seja bem-vindo, {displayName || "louyse"}</p></div>
+          <div className="min-w-0 border-l pl-5"><p className="text-xs font-semibold uppercase tracking-[.22em] opacity-60">DASHBOARD</p><h1 className="mt-1">Dashboard</h1><p className="mt-1 text-base font-medium opacity-80">Seja bem-vindo, {displayName ? `${displayName.charAt(0).toLocaleUpperCase("pt-BR")}${displayName.slice(1)}` : "Louyse"}</p></div>
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={toggleTheme} className="theme-toggle inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold" aria-label={`Ativar tema ${isDark ? "claro" : "escuro"}`}>
