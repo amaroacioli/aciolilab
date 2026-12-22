@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ClipboardList, Download, FilePlus2, Pencil, Plus, Trash2 } from "lucide-react";
+import { ClipboardList, Download, Eye, FilePlus2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,7 +40,7 @@ const priceText = (service: ServiceLine) => {
   if (service.priceNote.startsWith("De R$")) return `${service.priceNote} · Proposta fechada: ${money(service.price)}`;
   return `${service.priceNote ? `${service.priceNote} ` : ""}${money(service.price)}${service.priceUnit ? ` ${service.priceUnit}` : ""}`;
 };
-const imageData = (src: string) => new Promise<string>((resolve, reject) => {
+const imageData = (src: string) => new Promise<{ data: string; width: number; height: number }>((resolve, reject) => {
   const image = new Image();
   image.onload = () => {
     const canvas = document.createElement("canvas");
@@ -49,18 +49,24 @@ const imageData = (src: string) => new Promise<string>((resolve, reject) => {
     const context = canvas.getContext("2d");
     if (!context) return reject(new Error("Não foi possível carregar o logo para o PDF."));
     context.drawImage(image, 0, 0);
-    resolve(canvas.toDataURL("image/png"));
+    resolve({ data: canvas.toDataURL("image/png"), width: image.naturalWidth, height: image.naturalHeight });
   };
   image.onerror = () => reject(new Error("Não foi possível carregar o logo para o PDF."));
   image.src = src;
 });
 
-async function generateOrderPdf(order: ServiceOrder) {
+async function generateOrderPdf(order: ServiceOrder, download = true): Promise<string> {
   const doc = new jsPDF({ format: "a4", unit: "mm" });
-  const navy: [number, number, number] = [1, 38, 86];
+  const navy: [number, number, number] = [1, 29, 68];
   const cream: [number, number, number] = [247, 240, 214];
-  const pale: [number, number, number] = [239, 231, 191];
-  try { doc.addImage(await imageData(`${window.location.origin}/acioli-logo.png`), "PNG", 14, 9, 18, 18); } catch { /* Keep the PDF usable when an image cannot load. */ }
+  const pale: [number, number, number] = [247, 240, 214];
+  doc.setFillColor(...cream);
+  doc.rect(0, 0, 210, 297, "F");
+  try {
+    const logo = await imageData(`${window.location.origin}/acioli-logo.png`);
+    const scale = Math.min(18 / logo.width, 18 / logo.height);
+    doc.addImage(logo.data, "PNG", 14, 9, logo.width * scale, logo.height * scale);
+  } catch { /* Keep the PDF usable when an image cannot load. */ }
   doc.setTextColor(...navy);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
@@ -142,7 +148,15 @@ async function generateOrderPdf(order: ServiceOrder) {
   doc.text(order.clientName, 119, y + 34);
   doc.text("CPF/CNPJ: __________________________", 14, y + 39);
   doc.text(`CPF/CNPJ: ${order.clientDocument || "__________________________"}`, 119, y + 39);
-  doc.save(`${order.orderNumber}-${order.clientName.trim().replace(/[^\p{L}\p{N}-]+/gu, "-") || "cliente"}.pdf`);
+  const url = URL.createObjectURL(doc.output("blob"));
+  if (download) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${order.orderNumber}-${order.clientName.trim().replace(/[^\p{L}\p{N}-]+/gu, "-") || "cliente"}.pdf`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return url;
 }
 
 export default function ServiceOrdersPanel() {
@@ -151,6 +165,7 @@ export default function ServiceOrdersPanel() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const request = async (body: Record<string, unknown>) => {
     const { data, error } = await supabase.functions.invoke("service-orders", { body, headers: { "x-admin-token": getAdminToken() } });
@@ -177,6 +192,11 @@ export default function ServiceOrdersPanel() {
   const updateDraft = (updates: Partial<OrderPayload>) => setDraft(current => ({ ...current, ...updates }));
   const updateService = (id: string, updates: Partial<ServiceLine>) => updateDraft({ services: draft.services.map(service => service.id === id ? { ...service, ...updates } : service) });
   const resetDraft = () => { setEditingId(null); setDraft(newOrder(localStorage.getItem("acioli_admin_username") || sessionStorage.getItem("acioli_admin_username") || "")); };
+  const previewOrder = async (order: ServiceOrder) => {
+    try { setPreviewUrl(await generateOrderPdf(order, false)); }
+    catch (error) { showError(error instanceof Error ? error.message : "Não foi possível visualizar o PDF."); }
+  };
+  useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   const saveOrder = async (downloadAfterSave = false) => {
     if (!draft.clientName.trim()) { showError("Informe o nome do cliente."); return; }
@@ -250,9 +270,10 @@ export default function ServiceOrdersPanel() {
       </form>
 
       <aside className="admin-card h-fit rounded-2xl border p-5 sm:p-6"><div className="flex items-center gap-3 border-b pb-4"><ClipboardList className="text-[#00c868]" size={20} /><div><h3 className="text-xl font-bold text-white">OS salvas</h3><p className="text-xs text-zinc-500">{orders.length} ordens de serviço</p></div></div>
-        {isLoading ? <p className="py-8 text-center text-sm text-zinc-500">Carregando ordens...</p> : orders.length ? <div className="mt-2 divide-y">{orders.map(order => <article key={order.id} className="py-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-xs font-bold text-[#00c868]">{order.orderNumber}</p><h4 className="mt-1 truncate text-sm font-semibold text-white">{order.clientName}</h4><p className="mt-1 text-xs text-zinc-500">{formatDate(order.issueDate)} · {order.services.filter(service => service.selected).length} serviços</p></div><button type="button" onClick={() => editOrder(order)} className="theme-toggle rounded-lg border p-2" aria-label={`Editar ${order.orderNumber}`}><Pencil size={15} /></button></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => void generateOrderPdf(order).catch(error => showError(error instanceof Error ? error.message : "Não foi possível gerar o PDF."))} className="os-pdf-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Download size={14} />PDF</button><button type="button" onClick={() => void deleteOrder(order)} className="os-delete-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Trash2 size={14} />Excluir</button></div></article>)}</div> : <p className="py-10 text-center text-sm text-zinc-500">Nenhuma OS salva ainda.</p>}
+        {isLoading ? <p className="py-8 text-center text-sm text-zinc-500">Carregando ordens...</p> : orders.length ? <div className="mt-2 divide-y">{orders.map(order => <article key={order.id} className="py-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-xs font-bold text-[#00c868]">{order.orderNumber}</p><h4 className="mt-1 truncate text-sm font-semibold text-white">{order.clientName}</h4><p className="mt-1 text-xs text-zinc-500">{formatDate(order.issueDate)} · {order.services.filter(service => service.selected).length} serviços</p></div><button type="button" onClick={() => editOrder(order)} className="theme-toggle rounded-lg border p-2" aria-label={`Editar ${order.orderNumber}`}><Pencil size={15} /></button></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => void previewOrder(order)} className="os-pdf-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Eye size={14} />Visualizar PDF</button><button type="button" onClick={() => void generateOrderPdf(order).catch(error => showError(error instanceof Error ? error.message : "Não foi possível gerar o PDF."))} className="os-pdf-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Download size={14} />Baixar PDF</button><button type="button" onClick={() => void deleteOrder(order)} className="os-delete-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Trash2 size={14} />Excluir</button></div></article>)}</div> : <p className="py-10 text-center text-sm text-zinc-500">Nenhuma OS salva ainda.</p>}
       </aside>
     </div>
-    <style>{`.service-orders-panel .service-choice{background:#fffdf5;border-color:rgba(1,38,86,.17)}.service-orders-panel .service-choice.is-selected{background:rgba(1,38,86,.05);border-color:rgba(1,38,86,.45)}.service-orders-panel .os-total{background:rgba(1,38,86,.035);border-color:rgba(1,38,86,.18)}.service-orders-panel .os-pdf-button{background:transparent;border-color:rgba(1,38,86,.25);color:#012656}.service-orders-panel .os-delete-button{border-color:rgba(162,64,53,.25);color:#a24035}.admin-theme.dark-theme .service-orders-panel .service-choice{background:#172333;border-color:rgba(247,240,214,.14)}.admin-theme.dark-theme .service-orders-panel .service-choice.is-selected{background:rgba(247,240,214,.08);border-color:rgba(247,240,214,.4)}.admin-theme.dark-theme .service-orders-panel .os-total{background:rgba(247,240,214,.05);border-color:rgba(247,240,214,.15)}.admin-theme.dark-theme .service-orders-panel .os-pdf-button{border-color:rgba(247,240,214,.2);color:#f7f0d6}.admin-theme.dark-theme .service-orders-panel .os-delete-button{border-color:rgba(239,138,125,.25);color:#ef8a7d}`}</style>
+    {previewUrl && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Visualização da ordem de serviço"><div className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#011d44]/20 bg-[#f7f0d6] shadow-2xl"><div className="flex items-center justify-between border-b border-[#011d44]/15 px-4 py-3 text-[#011d44]"><strong>Visualizar ordem de serviço</strong><button type="button" onClick={() => setPreviewUrl(null)} className="rounded-lg p-2 hover:bg-[#011d44]/10" aria-label="Fechar visualização"><X size={18} /></button></div><iframe title="Pré-visualização do PDF da ordem de serviço" src={previewUrl} className="min-h-0 flex-1" /></div></div>}
+    <style>{`.service-orders-panel .service-choice{background:#f7f0d6;border-color:rgba(1,29,68,.17)}.service-orders-panel .service-choice.is-selected{background:rgba(1,29,68,.05);border-color:rgba(1,29,68,.45)}.service-orders-panel .os-total{background:rgba(1,29,68,.035);border-color:rgba(1,29,68,.18)}.service-orders-panel .os-pdf-button{background:transparent;border-color:rgba(1,29,68,.25);color:#011d44}.service-orders-panel .os-delete-button{border-color:rgba(162,64,53,.25);color:#a24035}.admin-theme.dark-theme .service-orders-panel .service-choice{background:#172333;border-color:rgba(247,240,214,.14)}.admin-theme.dark-theme .service-orders-panel .service-choice.is-selected{background:rgba(247,240,214,.08);border-color:rgba(247,240,214,.4)}.admin-theme.dark-theme .service-orders-panel .os-total{background:rgba(247,240,214,.05);border-color:rgba(247,240,214,.15)}.admin-theme.dark-theme .service-orders-panel .os-pdf-button{border-color:rgba(247,240,214,.2);color:#f7f0d6}.admin-theme.dark-theme .service-orders-panel .os-delete-button{border-color:rgba(239,138,125,.25);color:#ef8a7d}`}</style>
   </section>;
 }
