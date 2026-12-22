@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { showError, showSuccess } from "@/utils/toast";
 
-type Entry = { id: string; title: string; client: string; amount: number; month: string; dueDate: string; received: boolean };
-const storageKey = "acioli_admin_finance_entries";
+type Entry = { id: string; title: string; client: string; amount: number; month: string; dueDate: string | null; received: boolean };
+type DatabaseEntry = { id: string; title: string; client: string; amount: number | string; reference_month: string; due_date: string | null; received: boolean };
 const monthNames = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 const monthOptions = Array.from({ length: 120 }, (_, index) => {
   const year = 2026 + Math.floor(index / 12);
@@ -11,12 +13,34 @@ const monthOptions = Array.from({ length: 120 }, (_, index) => {
 });
 const currentMonth = new Date().toISOString().slice(0, 7);
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const readEntries = (): Entry[] => {
-  try { return JSON.parse(localStorage.getItem(storageKey) || "[]") as Entry[]; } catch { return []; }
+const fromDatabase = (entry: DatabaseEntry): Entry => ({ id: entry.id, title: entry.title, client: entry.client, amount: Number(entry.amount), month: entry.reference_month, dueDate: entry.due_date, received: entry.received });
+const toBrazilianDate = (isoDate: string) => isoDate ? isoDate.split("-").reverse().join("/") : "";
+const toIsoDate = (date: string) => {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date.trim());
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const parsed = new Date(Number(year), Number(month) - 1, Number(day));
+  if (parsed.getFullYear() !== Number(year) || parsed.getMonth() !== Number(month) - 1 || parsed.getDate() !== Number(day)) return null;
+  return `${year}-${month}-${day}`;
+};
+const toDateInput = (value: string) => {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  return digits.length > 4 ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}` : digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits;
+};
+const getSessionError = async (error: { context?: unknown }) => {
+  let detail: { error?: string; code?: string } = {};
+  if (error.context instanceof Response) {
+    try { detail = await error.context.json(); } catch { /* The response can have an empty body. */ }
+  }
+  if (detail.code === "ADMIN_SESSION_EXPIRED") {
+    sessionStorage.removeItem("acioli_delivery_token");
+    sessionStorage.removeItem("acioli_admin_auth");
+  }
+  return detail.error || "Não foi possível conectar ao financeiro. Tente novamente.";
 };
 
 export default function FinancePanel() {
-  const [entries, setEntries] = useState<Entry[]>(readEntries);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [selectedMonth, setSelectedMonth] = useState(monthOptions.find(option => option.value === currentMonth)?.value || "2026-01");
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -24,8 +48,22 @@ export default function FinancePanel() {
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [received, setReceived] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
 
-  const saveEntries = (next: Entry[]) => { setEntries(next); localStorage.setItem(storageKey, JSON.stringify(next)); };
+  const request = async (body: Record<string, unknown>) => {
+    const { data, error } = await supabase.functions.invoke("finance", { body, headers: { "x-admin-token": sessionStorage.getItem("acioli_delivery_token") || "" } });
+    if (error) throw new Error(await getSessionError(error));
+    return data as { entries?: DatabaseEntry[]; entry?: DatabaseEntry; success?: boolean };
+  };
+  const loadEntries = async () => {
+    setIsLoading(true);
+    try { const result = await request({ action: "list" }); setEntries((result.entries || []).map(fromDatabase)); }
+    catch (error) { showError(error instanceof Error ? error.message : "Não foi possível carregar o financeiro."); }
+    finally { setIsLoading(false); }
+  };
+  useEffect(() => { void loadEntries(); }, []);
+
   const monthEntries = useMemo(() => entries.filter(entry => entry.month === selectedMonth), [entries, selectedMonth]);
   const paid = monthEntries.filter(entry => entry.received).reduce((sum, entry) => sum + entry.amount, 0);
   const pending = monthEntries.filter(entry => !entry.received).reduce((sum, entry) => sum + entry.amount, 0);
@@ -38,13 +76,35 @@ export default function FinancePanel() {
   const chartMax = Math.max(1, ...monthlyChart.flatMap(item => [item.paid, item.pending]));
 
   const resetForm = () => { setEditing(null); setTitle(""); setClient(""); setAmount(""); setDueDate(""); setReceived(false); };
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const nextEntry: Entry = { id: editing || crypto.randomUUID(), title: title.trim(), client: client.trim(), amount: Number(amount), month: selectedMonth, dueDate: received ? "" : dueDate, received };
-    saveEntries(editing ? entries.map(item => item.id === editing ? nextEntry : item) : [...entries, nextEntry]);
-    resetForm();
+    const isoDate = received ? null : toIsoDate(dueDate);
+    if (!received && (!isoDate || !isoDate.startsWith(`${selectedMonth}-`))) {
+      showError("Informe uma data válida no formato dd/mm/aaaa, dentro do mês de referência selecionado.");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const result = await request({ action: "save", entry: { ...(editing ? { id: editing } : {}), title: title.trim(), client: client.trim(), amount: Number(amount), month: selectedMonth, dueDate: isoDate, received } });
+      if (result.entry) setEntries(current => editing ? current.map(item => item.id === editing ? fromDatabase(result.entry!) : item) : [...current, fromDatabase(result.entry!)]);
+      resetForm();
+      showSuccess(editing ? "Lançamento atualizado." : "Lançamento adicionado.");
+    } catch (error) { showError(error instanceof Error ? error.message : "Não foi possível salvar o lançamento."); }
+    finally { setIsSaving(false); }
   };
-  const editEntry = (entry: Entry) => { setEditing(entry.id); setTitle(entry.title); setClient(entry.client); setAmount(String(entry.amount)); setDueDate(entry.dueDate); setReceived(entry.received); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const editEntry = (entry: Entry) => { setEditing(entry.id); setTitle(entry.title); setClient(entry.client); setAmount(String(entry.amount)); setDueDate(toBrazilianDate(entry.dueDate || "")); setReceived(entry.received); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const toggleReceived = async (entry: Entry) => {
+    const nextReceived = !entry.received;
+    const nextDate = nextReceived ? null : `${entry.month}-01`;
+    try {
+      const result = await request({ action: "save", entry: { id: entry.id, title: entry.title, client: entry.client, amount: entry.amount, month: entry.month, dueDate: nextDate, received: nextReceived } });
+      if (result.entry) setEntries(current => current.map(item => item.id === entry.id ? fromDatabase(result.entry!) : item));
+    } catch (error) { showError(error instanceof Error ? error.message : "Não foi possível atualizar o lançamento."); }
+  };
+  const deleteEntry = async (id: string) => {
+    try { await request({ action: "delete", id }); setEntries(current => current.filter(item => item.id !== id)); showSuccess("Lançamento excluído."); }
+    catch (error) { showError(error instanceof Error ? error.message : "Não foi possível excluir o lançamento."); }
+  };
 
   return <section className="space-y-7">
     <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -67,14 +127,14 @@ export default function FinancePanel() {
       <form onSubmit={submit} className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5 sm:p-6"><div className="flex items-center justify-between"><div><h3 className="font-bold text-white">{editing ? "Editar lançamento" : "Novo lançamento"}</h3><p className="mt-1 text-xs text-zinc-500">Referência: {monthOptions.find(option => option.value === selectedMonth)?.label}</p></div>{editing && <button type="button" onClick={resetForm} className="text-zinc-400 hover:text-white" aria-label="Cancelar edição"><X size={18} /></button>}</div>
         <label className="block text-xs font-semibold text-zinc-400">Nome do lançamento<input required value={title} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Identidade visual" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label>
         <label className="block text-xs font-semibold text-zinc-400">Nome do cliente<input required value={client} onChange={event => setClient(event.target.value)} placeholder="Nome do cliente" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label>
-        <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-semibold text-zinc-400">Valor (R$)<input required min="0.01" step="0.01" type="number" value={amount} onChange={event => setAmount(event.target.value)} placeholder="0,00" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label><label className="block text-xs font-semibold text-zinc-400">Data de recebimento<input type="date" value={dueDate} onChange={event => setDueDate(event.target.value)} disabled={received} required={!received} className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868] disabled:opacity-40" /></label></div>
+        <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-semibold text-zinc-400">Valor (R$)<input required min="0.01" step="0.01" type="number" value={amount} onChange={event => setAmount(event.target.value)} placeholder="0,00" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label><label className="block text-xs font-semibold text-zinc-400">Data de recebimento<input type="text" inputMode="numeric" maxLength={10} value={dueDate} onChange={event => setDueDate(toDateInput(event.target.value))} placeholder="dd/mm/aaaa" disabled={received} required={!received} className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-[#00c868] disabled:opacity-40" /></label></div>
         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 text-sm text-zinc-300"><input type="checkbox" checked={received} onChange={event => setReceived(event.target.checked)} className="h-4 w-4 accent-emerald-400" />Já recebido</label>
-        <button className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00c868] px-4 py-3 text-sm font-bold text-black transition hover:bg-[#12db78]"><Plus size={17} />{editing ? "Salvar alterações" : "Adicionar lançamento"}</button>
+        <button disabled={isSaving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00c868] px-4 py-3 text-sm font-bold text-black transition hover:bg-[#12db78] disabled:opacity-50"><Plus size={17} />{isSaving ? "Salvando..." : editing ? "Salvar alterações" : "Adicionar lançamento"}</button>
       </form>
     </div>
 
     <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/70"><div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4"><div><h3 className="font-bold text-white">Lançamentos</h3><p className="mt-1 text-xs text-zinc-500">{monthEntries.length} {monthEntries.length === 1 ? "lançamento" : "lançamentos"} em {monthOptions.find(option => option.value === selectedMonth)?.label}</p></div></div>
-      {monthEntries.length ? <div className="divide-y divide-zinc-800">{monthEntries.map(entry => <article key={entry.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><h4 className="font-semibold text-white">{entry.title}</h4><p className="mt-1 text-sm text-zinc-400">{entry.client} <span className="mx-1 text-zinc-700">·</span> {entry.received ? <span className="text-emerald-400">Já recebido</span> : <span className="text-amber-300">Recebimento em {new Date(`${entry.dueDate}T12:00:00`).toLocaleDateString("pt-BR")}</span>}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><span className={`font-bold ${entry.received ? "text-emerald-400" : "text-amber-300"}`}>{money(entry.amount)}</span><button onClick={() => editEntry(entry)} className="rounded-lg border border-zinc-800 p-2 text-zinc-400 hover:text-white" aria-label={`Editar ${entry.title}`}><Pencil size={15} /></button><button onClick={() => saveEntries(entries.filter(item => item.id !== entry.id))} className="rounded-lg border border-red-500/20 p-2 text-red-400 hover:bg-red-500/10" aria-label={`Excluir ${entry.title}`}><Trash2 size={15} /></button><button onClick={() => saveEntries(entries.map(item => item.id === entry.id ? { ...item, received: !item.received, dueDate: entry.received ? `${entry.month}-01` : "" } : item))} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${entry.received ? "border-zinc-700 text-zinc-400 hover:text-white" : "border-emerald-500/25 text-emerald-400 hover:bg-emerald-500/10"}`} title={entry.received ? "Marcar como a receber" : "Marcar como recebido"}>{entry.received ? <X size={15} /> : <Check size={15} />}</button></div></article>)}</div> : <div className="px-5 py-12 text-center text-sm text-zinc-500">Nenhum lançamento neste mês. Adicione o primeiro ao lado.</div>}
+      {isLoading ? <div className="px-5 py-12 text-center text-sm text-zinc-500">Carregando lançamentos da nuvem...</div> : monthEntries.length ? <div className="divide-y divide-zinc-800">{monthEntries.map(entry => <article key={entry.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><h4 className="font-semibold text-white">{entry.title}</h4><p className="mt-1 text-sm text-zinc-400">{entry.client} <span className="mx-1 text-zinc-700">·</span> {entry.received ? <span className="text-emerald-400">Já recebido</span> : <span className="text-amber-300">Recebimento em {toBrazilianDate(entry.dueDate || "")}</span>}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><span className={`font-bold ${entry.received ? "text-emerald-400" : "text-amber-300"}`}>{money(entry.amount)}</span><button onClick={() => editEntry(entry)} className="rounded-lg border border-zinc-800 p-2 text-zinc-400 hover:text-white" aria-label={`Editar ${entry.title}`}><Pencil size={15} /></button><button onClick={() => void deleteEntry(entry.id)} className="rounded-lg border border-red-500/20 p-2 text-red-400 hover:bg-red-500/10" aria-label={`Excluir ${entry.title}`}><Trash2 size={15} /></button><button onClick={() => void toggleReceived(entry)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${entry.received ? "border-zinc-700 text-zinc-400 hover:text-white" : "border-emerald-500/25 text-emerald-400 hover:bg-emerald-500/10"}`} title={entry.received ? "Marcar como a receber" : "Marcar como recebido"}>{entry.received ? <X size={15} /> : <Check size={15} />}</button></div></article>)}</div> : <div className="px-5 py-12 text-center text-sm text-zinc-500">Nenhum lançamento neste mês. Adicione o primeiro ao lado.</div>}
     </div>
   </section>;
 }
