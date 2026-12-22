@@ -12,6 +12,7 @@ import { showSuccess, showError } from '@/utils/toast';
 import { leadService, RadarLead, isSupabaseConfigured } from '@/lib/supabase';
 import { loginDeliveryAdmin } from '@/lib/client-deliveries';
 import FinancePanel from '@/components/FinancePanel';
+import './AdminTheme.css';
 
 // Função auxiliar para gerar UUIDs válidos no padrão RFC4122
 const generateUUID = () => {
@@ -374,7 +375,7 @@ export default function Admin() {
   // If not authenticated, render the login screen
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-black text-zinc-100 font-sans antialiased flex items-center justify-center p-6 relative overflow-hidden">
+      <div className="admin-theme min-h-screen bg-black text-zinc-100 font-sans antialiased flex items-center justify-center p-6 relative overflow-hidden">
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[400px] h-[400px] bg-[#00c868]/5 rounded-full blur-[120px] pointer-events-none" />
 
         <div className="w-full max-w-md relative group z-10">
@@ -453,7 +454,7 @@ export default function Admin() {
   }
 
   return (
-    <div className="min-h-screen bg-black text-zinc-100 font-sans antialiased selection:bg-white/10 selection:text-white relative overflow-hidden py-12 px-4 sm:px-6 lg:px-8">
+    <div className="admin-theme min-h-screen bg-black text-zinc-100 font-sans antialiased selection:bg-white/10 selection:text-white relative overflow-hidden py-12 px-4 sm:px-6 lg:px-8">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-[#00c868]/5 rounded-full blur-[150px] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto relative z-10 space-y-8">

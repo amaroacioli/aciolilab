@@ -106,7 +106,7 @@ export default function FinancePanel() {
     catch (error) { showError(error instanceof Error ? error.message : "Não foi possível excluir o lançamento."); }
   };
 
-  return <section className="space-y-7">
+  return <section className="admin-theme finance-theme space-y-7">
     <header className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
       <div><p className="text-xs font-mono uppercase tracking-[.2em] text-[#00c868]">GESTÃO FINANCEIRA</p><h2 className="mt-2 text-3xl font-black text-white">Financeiro</h2><p className="mt-2 text-sm text-zinc-400">Acompanhe seus lançamentos e recebimentos por mês.</p></div>
       <label className="text-xs font-bold uppercase tracking-wider text-zinc-500">Mês de referência<select value={selectedMonth} onChange={event => { setSelectedMonth(event.target.value); resetForm(); }} className="mt-2 block min-w-52 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-semibold normal-case text-white outline-none focus:border-[#00c868]">{monthOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
