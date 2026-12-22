@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { LogOut, Moon, Sun } from "lucide-react";
+import { ClipboardList, LayoutDashboard, LogOut, Moon, Sun } from "lucide-react";
 import { loginDeliveryAdmin } from "@/lib/client-deliveries";
 import { showError, showSuccess } from "@/utils/toast";
 import FinancePanel from "@/components/FinancePanel";
+import ServiceOrdersPanel from "@/components/ServiceOrdersPanel";
 import "./AdminTheme.css";
 
 export default function Admin() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [activeTab, setActiveTab] = useState<"dashboard" | "orders">("dashboard");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -92,7 +94,11 @@ export default function Admin() {
           <button type="button" onClick={handleLogout} className="theme-toggle inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold"><LogOut size={16} />Sair</button>
         </div>
       </header>
-      <FinancePanel />
+      <nav className="flex flex-wrap gap-2" aria-label="Seções do dashboard">
+        <button type="button" onClick={() => setActiveTab("dashboard")} className="dashboard-tab inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold" style={{ background: activeTab === "dashboard" ? isDark ? "#f7f0d6" : "#012656" : "transparent", color: activeTab === "dashboard" ? isDark ? "#012656" : "#f7f0d6" : isDark ? "#f7f0d6" : "#012656", borderColor: isDark ? "rgba(247,240,214,.2)" : "rgba(1,38,86,.2)" }}><LayoutDashboard size={16} />Dashboard</button>
+        <button type="button" onClick={() => setActiveTab("orders")} className="dashboard-tab inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold" style={{ background: activeTab === "orders" ? isDark ? "#f7f0d6" : "#012656" : "transparent", color: activeTab === "orders" ? isDark ? "#012656" : "#f7f0d6" : isDark ? "#f7f0d6" : "#012656", borderColor: isDark ? "rgba(247,240,214,.2)" : "rgba(1,38,86,.2)" }}><ClipboardList size={16} />Ordens de serviço</button>
+      </nav>
+      {activeTab === "dashboard" ? <FinancePanel /> : <ServiceOrdersPanel />}
     </div>
   </main>;
 }
