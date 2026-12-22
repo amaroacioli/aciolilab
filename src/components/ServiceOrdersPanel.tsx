@@ -12,14 +12,14 @@ type DbOrder = { id: string; order_number: string; client_name: string; client_d
 type OrderPayload = Omit<ServiceOrder, "id" | "createdBy" | "createdAt"> & { id?: string };
 
 const serviceTemplates: ServiceLine[] = [
-  { id: "reels", name: "Pacote Reels completo", description: "2 visitas/mês, até 4 vídeos por visita, 8 vídeos por mês", selected: false, quantity: null, quantityUnit: "", details: "", price: null, priceNote: "", priceUnit: "por mês" },
-  { id: "extra-visit", name: "Visita adicional de gravação", description: "Até 4 vídeos por visita", selected: false, quantity: null, quantityUnit: "visitas", details: "", price: 350, priceNote: "", priceUnit: "por visita" },
-  { id: "art", name: "Arte avulsa (Photoshop)", description: "1 arte, até 2 rodadas de ajustes", selected: false, quantity: 1, quantityUnit: "artes", details: "", price: 50, priceNote: "", priceUnit: "cada" },
-  { id: "carousel", name: "Carrossel", description: "", selected: false, quantity: null, quantityUnit: "lâminas", details: "", price: 135, priceNote: "A partir de", priceUnit: "" },
-  { id: "website", name: "Site institucional", description: "", selected: false, quantity: null, quantityUnit: "páginas", details: "", price: null, priceNote: "De R$ 1.500,00 a R$ 2.800,00", priceUnit: "" },
-  { id: "landing", name: "Landing page", description: "", selected: false, quantity: null, quantityUnit: "integrações", details: "", price: 850, priceNote: "A partir de", priceUnit: "" },
-  { id: "bio-form", name: "Formulário / Link na bio", description: "Conforme orçamento", selected: false, quantity: null, quantityUnit: "", details: "", price: null, priceNote: "Conforme orçamento", priceUnit: "" },
-  { id: "ads", name: "Gestão de tráfego pago", description: "Relatório mensal", selected: false, quantity: null, quantityUnit: "campanhas", details: "", price: 850, priceNote: "A partir de", priceUnit: "por mês" },
+  { id: "video", name: "Vídeo", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
+  { id: "extra-visit", name: "Visita adicional de gravação", description: "", selected: false, quantity: 1, quantityUnit: "visitas", details: "", price: null, priceNote: "", priceUnit: "cada" },
+  { id: "art", name: "Arte avulsa", description: "", selected: false, quantity: 1, quantityUnit: "artes", details: "", price: null, priceNote: "", priceUnit: "cada" },
+  { id: "carousel", name: "Carrossel", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
+  { id: "website", name: "Site institucional", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
+  { id: "landing", name: "Landing page", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
+  { id: "bio-form", name: "Formulário / Link na bio", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
+  { id: "ads", name: "Gestão de tráfego pago", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
 ];
 const cloneServices = () => serviceTemplates.map(item => ({ ...item }));
 const money = (value: number) => value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -32,14 +32,9 @@ const toISODate = (date: string) => {
   const parsed = new Date(Number(year), Number(month) - 1, Number(day));
   return parsed.getFullYear() === Number(year) && parsed.getMonth() === Number(month) - 1 && parsed.getDate() === Number(day) ? `${year}-${month}-${day}` : null;
 };
-const fromDb = (order: DbOrder): ServiceOrder => ({ id: order.id, orderNumber: order.order_number, clientName: order.client_name, clientDocument: order.client_document, clientContact: order.client_contact, issueDate: order.issue_date, validUntil: order.valid_until, responsible: order.responsible, notes: order.notes, adBudget: order.ad_budget === null ? null : Number(order.ad_budget), laborFee: order.labor_fee === null ? null : Number(order.labor_fee), services: order.services, createdBy: order.created_by, createdAt: order.created_at });
-const toDateInput = (value: string) => { const digits = value.replace(/\\D/g, "").slice(0, 8); return digits.length > 4 ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}` : digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits; };
+const fromDb = (order: DbOrder): ServiceOrder => ({ id: order.id, orderNumber: order.order_number, clientName: order.client_name, clientDocument: order.client_document, clientContact: order.client_contact, issueDate: order.issue_date, validUntil: order.valid_until, responsible: order.responsible, notes: order.notes, adBudget: order.ad_budget === null ? null : Number(order.ad_budget), laborFee: order.labor_fee === null ? null : Number(order.labor_fee), services: order.services.map(service => service.id === "reels" ? { ...service, id: "video", name: "Vídeo" } : service), createdBy: order.created_by, createdAt: order.created_at });
+const toDateInput = (value: string) => { const digits = value.replace(/[^0-9]/g, "").slice(0, 8); return digits.length > 4 ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}` : digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits; };
 const newOrder = (responsible: string): OrderPayload => ({ orderNumber: `OS-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, clientName: "", clientDocument: "", clientContact: "", issueDate: formatDate(localToday()), validUntil: null, responsible, notes: "", adBudget: null, laborFee: null, services: cloneServices() });
-const priceText = (service: ServiceLine) => {
-  if (service.price === null) return service.priceNote || "Valor a definir";
-  if (service.priceNote.startsWith("De R$")) return `${service.priceNote} · Proposta fechada: ${money(service.price)}`;
-  return `${service.priceNote ? `${service.priceNote} ` : ""}${money(service.price)}${service.priceUnit ? ` ${service.priceUnit}` : ""}`;
-};
 const imageData = (src: string) => new Promise<{ data: string; width: number; height: number }>((resolve, reject) => {
   const image = new Image();
   image.onload = () => {
@@ -80,58 +75,27 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   doc.text("Serviços contratados e valores", 14, 41);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  const infoLines = [
-    `Cliente: ${order.clientName}`,
-    ...(order.clientDocument || order.clientContact ? [`${order.clientDocument ? `CPF/CNPJ: ${order.clientDocument}` : ""}${order.clientDocument && order.clientContact ? "    " : ""}${order.clientContact ? `Contato: ${order.clientContact}` : ""}`] : []),
-    `Data da OS: ${formatDate(order.issueDate)}${order.validUntil ? `    Validade: ${formatDate(order.validUntil)}` : ""}`,
-    ...(order.responsible ? [`Responsável: ${order.responsible}`] : []),
-  ];
+  const infoLines = [`Cliente: ${order.clientName}`, `Data da OS: ${formatDate(order.issueDate)}`];
   infoLines.forEach((line, index) => doc.text(line, 14, 49 + index * 5));
   const selected = order.services.filter(service => service.selected);
   autoTable(doc, {
     startY: 72,
-    head: [["Serviço", "O que inclui / detalhes", "Quantidade", "Valor"]],
-    body: selected.map(service => [service.name, [service.description, service.details].filter(Boolean).join("\n"), service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", priceText(service)]),
+    head: [["Serviço", "Quantidade", "Preço"]],
+    body: selected.map(service => [service.name, service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
     theme: "grid",
     margin: { left: 14, right: 14 },
     styles: { font: "helvetica", fontSize: 8, cellPadding: 3, textColor: navy, lineColor: [211, 204, 167], lineWidth: .2, overflow: "linebreak" },
     headStyles: { fillColor: navy, textColor: cream, fontStyle: "bold" },
     alternateRowStyles: { fillColor: pale },
-    columnStyles: { 0: { cellWidth: 43, fontStyle: "bold" }, 1: { cellWidth: 70 }, 2: { cellWidth: 25 }, 3: { cellWidth: 44 } },
+    columnStyles: { 0: { cellWidth: 88, fontStyle: "bold" }, 1: { cellWidth: 38 }, 2: { cellWidth: 58 } },
   });
   let y = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 72;
-  y += 8;
-  const total = selected.filter(service => service.price !== null).reduce((sum, service) => sum + service.price! * (["por visita", "cada"].includes(service.priceUnit) && service.quantity !== null ? service.quantity : 1), 0);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(10);
-  doc.text(`Total dos serviços: ${money(total)}`, 14, y);
-  y += 6;
-  doc.text(`Mão de obra / gestão: ${order.laborFee === null ? "—" : money(order.laborFee)}`, 14, y);
   y += 10;
-  if (order.adBudget !== null) {
-    doc.setFillColor(...pale);
-    doc.roundedRect(14, y, 182, 12, 1, 1, "F");
-    doc.setFont("helvetica", "bold");
-    doc.text(`Verba de anúncios: ${money(order.adBudget)} por mês, paga diretamente à plataforma e não inclusa nos valores acima.`, 18, y + 7.5, { maxWidth: 174 });
-    y += 18;
-  }
+  const total = selected.reduce((sum, service) => sum + (service.price || 0) * (service.quantity || 1), 0);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text("Fora do escopo", 14, y);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  const outside = "Locução profissional, atores e modelos, locação de espaço, impressão de materiais, produção de fotos, manutenção de site após a garantia e qualquer item não marcado acima.";
-  const outsideLines = doc.splitTextToSize(outside, 182);
-  doc.text(outsideLines, 14, y + 5);
-  y += 13 + outsideLines.length * 4;
-  if (order.notes) {
-    doc.setFont("helvetica", "bold");
-    doc.text("Observações", 14, y);
-    doc.setFont("helvetica", "normal");
-    const noteLines = doc.splitTextToSize(order.notes, 182);
-    doc.text(noteLines, 14, y + 5);
-    y += 12 + noteLines.length * 4;
-  }
+  doc.setFontSize(13);
+  doc.text(`Preço final: ${money(total)}`, 196, y, { align: "right" });
+  y += 12;
   if (y > 255) { doc.addPage(); y = 24; }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
@@ -142,8 +106,6 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   doc.setFontSize(8);
   doc.text("ACIOLI COMPANY · CONTRATADA", 14, y + 34);
   doc.text(order.clientName, 119, y + 34);
-  doc.text("CPF/CNPJ: __________________________", 14, y + 39);
-  doc.text(`CPF/CNPJ: ${order.clientDocument || "__________________________"}`, 119, y + 39);
   const url = URL.createObjectURL(doc.output("blob"));
   if (download) {
     const link = document.createElement("a");
@@ -184,9 +146,10 @@ export default function ServiceOrdersPanel() {
   useEffect(() => { void loadOrders(); }, []);
 
   const selectedCount = useMemo(() => draft.services.filter(service => service.selected).length, [draft.services]);
-  const estimatedTotal = useMemo(() => draft.services.filter(service => service.selected && service.price !== null).reduce((sum, service) => sum + service.price! * (["por visita", "cada"].includes(service.priceUnit) && service.quantity !== null ? service.quantity : 1), 0), [draft.services]);
+  const estimatedTotal = useMemo(() => draft.services.filter(service => service.selected && service.price !== null).reduce((sum, service) => sum + service.price! * (service.quantity || 1), 0), [draft.services]);
   const updateDraft = (updates: Partial<OrderPayload>) => setDraft(current => ({ ...current, ...updates }));
   const updateService = (id: string, updates: Partial<ServiceLine>) => updateDraft({ services: draft.services.map(service => service.id === id ? { ...service, ...updates } : service) });
+  const addManualService = () => updateDraft({ services: [...draft.services, { id: `manual-${crypto.randomUUID()}`, name: "", description: "", selected: true, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" }] });
   const resetDraft = () => { setEditingId(null); setDraft(newOrder(localStorage.getItem("acioli_admin_username") || sessionStorage.getItem("acioli_admin_username") || "")); };
   const previewOrder = async (order: ServiceOrder) => {
     try { setPreviewUrl(await generateOrderPdf(order, false)); }
@@ -201,8 +164,8 @@ export default function ServiceOrdersPanel() {
     const validUntil = draft.validUntil ? toISODate(draft.validUntil) : null;
     if (!issueDate) { showError("Informe uma data válida para a OS no formato dd/mm/aaaa."); return; }
     if (draft.validUntil && !validUntil) { showError("Informe uma validade válida no formato dd/mm/aaaa."); return; }
-    if (draft.laborFee === null || !Number.isFinite(draft.laborFee) || draft.laborFee <= 0) { showError("Informe o valor da sua mão de obra/gestão."); return; }
-    const payload = { ...draft, issueDate, validUntil, id: editingId || undefined };
+    if (draft.services.some(service => service.selected && (!service.name.trim() || service.price === null || service.price <= 0))) { showError("Informe o nome e o preço de cada serviço selecionado."); return; }
+    const payload = { ...draft, issueDate, validUntil, id: editingId || undefined, clientDocument: "", clientContact: "", responsible: "", notes: "", adBudget: null, laborFee: null };
     setIsSaving(true);
     try {
       const result = await request({ action: "save", order: payload });
@@ -236,32 +199,19 @@ export default function ServiceOrdersPanel() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"><div><h3 className="text-xl font-bold text-white">{editingId ? "Editar ordem de serviço" : "Dados da OS"}</h3><p className="mt-1 text-xs text-zinc-500">Número gerado automaticamente: <strong className="text-[#00c868]">{draft.orderNumber}</strong></p></div><span className="text-xs font-semibold text-zinc-500">{selectedCount} serviços selecionados</span></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Nome do cliente<input required maxLength={180} value={draft.clientName} onChange={event => updateDraft({ clientName: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Nome ou razão social" /></label>
-          <label className="text-xs font-semibold text-zinc-500">CPF/CNPJ<input value={draft.clientDocument} onChange={event => updateDraft({ clientDocument: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Documento do cliente" /></label>
-          <label className="text-xs font-semibold text-zinc-500">Contato<input value={draft.clientContact} onChange={event => updateDraft({ clientContact: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Telefone ou e-mail" /></label>
           <label className="text-xs font-semibold text-zinc-500">Data da OS<input required type="text" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" value={draft.issueDate} onChange={event => updateDraft({ issueDate: toDateInput(event.target.value) })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" /></label>
-          <label className="text-xs font-semibold text-zinc-500">Validade da proposta<input type="text" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" value={draft.validUntil || ""} onChange={event => updateDraft({ validUntil: toDateInput(event.target.value) || null })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" /></label>
-          <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Responsável<input value={draft.responsible} onChange={event => updateDraft({ responsible: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Pessoa responsável pelo atendimento" /></label>
         </div>
 
-        <div className="space-y-3"><div className="flex items-end justify-between gap-3 border-b pb-3"><div><h3 className="text-xl font-bold text-white">Serviços e valores</h3><p className="mt-1 text-xs text-zinc-500">Marque os serviços contratados e ajuste quantidades e valores.</p></div></div>
-          <div className="space-y-3">{draft.services.map(service => <article key={service.id} className={`service-choice rounded-xl border p-4 ${service.selected ? "is-selected" : ""}`}><label className="flex cursor-pointer items-start gap-3"><input type="checkbox" checked={service.selected} onChange={event => updateService(service.id, { selected: event.target.checked })} className="mt-1 h-4 w-4 accent-[#012656]" /><span><strong className="block text-sm text-white">{service.name}</strong>{service.description && <span className="mt-1 block text-xs text-zinc-500">{service.description}</span>}</span></label>
+        <div className="space-y-3"><div className="flex items-end justify-between gap-3 border-b pb-3"><div><h3 className="text-xl font-bold text-white">Serviços</h3><p className="mt-1 text-xs text-zinc-500">Selecione os serviços e informe o preço.</p></div><button type="button" onClick={addManualService} className="os-pdf-button inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold"><Plus size={14} />Adicionar serviço</button></div>
+          <div className="space-y-3">{draft.services.map(service => <article key={service.id} className={`service-choice rounded-xl border p-4 ${service.selected ? "is-selected" : ""}`}><div className="flex items-start gap-3"><input type="checkbox" checked={service.selected} onChange={event => updateService(service.id, { selected: event.target.checked })} className="mt-1 h-4 w-4 accent-[#012656]" />{service.id.startsWith("manual-") ? <input required value={service.name} onChange={event => updateService(service.id, { name: event.target.value })} placeholder="Nome do serviço" className="admin-input w-full rounded-lg border px-3 py-2 text-sm" /> : <strong className="block text-sm text-white">{service.name}</strong>}</div>
             {service.selected && <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
               {service.quantityUnit && <label className="text-xs font-semibold text-zinc-500">Quantidade de {service.quantityUnit}<input type="number" min="0" step="1" value={service.quantity ?? ""} onChange={event => updateService(service.id, { quantity: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="Quantidade" /></label>}
-              {service.quantityUnit === "integrações" && <label className="text-xs font-semibold text-zinc-500">Quais integrações?<input value={service.details} onChange={event => updateService(service.id, { details: event.target.value })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="Ex.: agenda e CRM" /></label>}
-              {service.id === "ads" && <label className="text-xs font-semibold text-zinc-500">Plataformas e campanhas<input value={service.details} onChange={event => updateService(service.id, { details: event.target.value })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="Meta Ads, Google Ads..." /></label>}
-              <label className="text-xs font-semibold text-zinc-500">Valor (R$)<input type="number" min="0" step="0.01" value={service.price ?? ""} onChange={event => updateService(service.id, { price: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="A definir" /></label>
-              <label className="text-xs font-semibold text-zinc-500">Observação de valor<input value={service.priceNote} onChange={event => updateService(service.id, { priceNote: event.target.value })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="Ex.: a partir de / valor a definir" /></label>
-              {service.id === "website" && <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Integrações<input value={service.details} onChange={event => updateService(service.id, { details: event.target.value })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="Ex.: agenda, CRM, WhatsApp" /></label>}
+              <label className="text-xs font-semibold text-zinc-500">Preço (R$)<input required type="number" min="0.01" step="0.01" value={service.price ?? ""} onChange={event => updateService(service.id, { price: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="0,00" /></label>
             </div>}
           </article>)}</div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-zinc-500">Saldo para anúncios (opcional)<input type="number" min="0" step="0.01" value={draft.adBudget ?? ""} onChange={event => updateDraft({ adBudget: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="0,00" /></label>
-          <label className="text-xs font-semibold text-zinc-500">Minha mão de obra / gestão (obrigatório)<input required type="number" min="0.01" step="0.01" value={draft.laborFee ?? ""} onChange={event => updateDraft({ laborFee: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Valor da sua gestão" /></label>
-          <div className="os-total rounded-xl border p-3"><p className="text-xs font-semibold text-zinc-500">Total estimado dos valores definidos</p><p className="mt-1 text-xl font-bold text-white">{money(estimatedTotal)}</p><p className="mt-1 text-[11px] text-zinc-500">Valores “a partir de” ou em proposta podem mudar o total final.</p></div>
-          <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Observações<textarea maxLength={8000} rows={4} value={draft.notes} onChange={event => updateDraft({ notes: event.target.value })} className="admin-input mt-2 w-full resize-y rounded-xl border px-3 py-3 text-sm" placeholder="Prazos, condições ou alinhamentos importantes" /></label>
-        </div>
+        <div className="os-total rounded-xl border p-4"><p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Preço final</p><p className="mt-1 text-2xl font-bold text-white">{money(estimatedTotal)}</p></div>
         <div className="flex flex-col gap-3 sm:flex-row"><button type="submit" disabled={isSaving} className="admin-primary inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-60"><Plus size={17} />{isSaving ? "Salvando..." : editingId ? "Salvar alterações" : "Salvar OS"}</button><button type="button" disabled={isSaving} onClick={() => void saveOrder(true)} className="os-pdf-button inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold disabled:opacity-60"><Download size={17} />Salvar e gerar PDF</button></div>
       </form>
 
