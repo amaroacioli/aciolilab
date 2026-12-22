@@ -68,13 +68,9 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
     doc.addImage(logo.data, "PNG", 14, 9, logo.width * scale, logo.height * scale);
   } catch { /* Keep the PDF usable when an image cannot load. */ }
   doc.setTextColor(...navy);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text("ACIOLI COMPANY", 36, 17);
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text("ORDEM DE SERVIÇO · GUIA DO CLIENTE", 36, 23);
   doc.setFontSize(10);
+  doc.text("ORDEM DE SERVIÇO · GUIA DO CLIENTE", 36, 19);
   doc.text(order.orderNumber, 196, 17, { align: "right" });
   doc.setDrawColor(...navy);
   doc.setLineWidth(.6);
