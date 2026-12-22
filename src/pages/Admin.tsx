@@ -11,6 +11,7 @@ import {
 import { showSuccess, showError } from '@/utils/toast';
 import { leadService, RadarLead, isSupabaseConfigured } from '@/lib/supabase';
 import { loginDeliveryAdmin } from '@/lib/client-deliveries';
+import FinancePanel from '@/components/FinancePanel';
 
 // Função auxiliar para gerar UUIDs válidos no padrão RFC4122
 const generateUUID = () => {
@@ -29,6 +30,7 @@ export default function Admin() {
   
   // Authentication States
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<'leads' | 'finance'>('leads');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
@@ -487,6 +489,12 @@ export default function Admin() {
 
           <div className="flex flex-wrap items-center gap-3">
             <button
+              onClick={() => setActiveTab(activeTab === 'finance' ? 'leads' : 'finance')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-full border text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${activeTab === 'finance' ? 'border-emerald-400/30 bg-emerald-400 text-black' : 'border-emerald-400/20 bg-emerald-400/5 text-emerald-400 hover:bg-emerald-400 hover:text-black'}`}
+            >
+              <span>{activeTab === 'finance' ? 'Voltar aos leads' : 'Financeiro'}</span>
+            </button>
+            <button
               onClick={() => navigate('/clientes')}
               className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-[#b7dca0]/20 bg-[#b7dca0]/5 text-[#b7dca0] text-xs font-bold uppercase tracking-wider hover:bg-[#b7dca0] hover:text-black transition-all cursor-pointer"
             >
@@ -517,6 +525,7 @@ export default function Admin() {
           </div>
         </div>
 
+        {activeTab === 'finance' ? <FinancePanel /> : <>
         {/* ÁREA DE PRÉ-VISUALIZAÇÃO MANUAL */}
         {tempLeads && (
           <div className="relative group">
@@ -1162,6 +1171,7 @@ export default function Admin() {
             </div>
           </div>
         )}
+        </>}
 
       </div>
     </div>
