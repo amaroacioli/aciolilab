@@ -75,7 +75,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   doc.text("Serviços contratados e valores", 14, 41);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  const infoLines = [`Cliente: ${order.clientName}`, "CNPJ: 54.946.855/0001-39", `Data da OS: ${formatDate(order.issueDate)}`];
+  const infoLines = [`Cliente: ${order.clientName}`, `Data da OS: ${formatDate(order.issueDate)}`];
   infoLines.forEach((line, index) => doc.text(line, 14, 49 + index * 5));
   const selected = order.services.filter(service => service.selected);
   autoTable(doc, {
@@ -96,7 +96,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   doc.setFontSize(13);
   doc.text(`Preço final: ${money(total)}`, 196, y, { align: "right" });
   y += 12;
-  if (y > 255) { doc.addPage(); y = 24; }
+  if (y > 230) { doc.addPage(); y = 24; }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
   doc.text("Assinaturas", 14, y + 5);
@@ -106,6 +106,10 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   doc.setFontSize(8);
   doc.text("ACIOLI COMPANY · CONTRATADA", 14, y + 34);
   doc.text(order.clientName, 119, y + 34);
+  doc.setDrawColor(...navy);
+  doc.line(14, 278, 196, 278);
+  doc.setFontSize(9);
+  doc.text("CNPJ: 54.946.855/0001-39", 105, 287, { align: "center" });
   const url = URL.createObjectURL(doc.output("blob"));
   if (download) {
     const link = document.createElement("a");
@@ -124,6 +128,10 @@ export default function ServiceOrdersPanel() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"orders" | "clients">("orders");
+  const [monthFilter, setMonthFilter] = useState("all");
+  const [monthBasis, setMonthBasis] = useState<"issue" | "created">("issue");
+  const [selectedClient, setSelectedClient] = useState("");
 
   const request = async (body: Record<string, unknown>) => {
     const { data, error } = await supabase.functions.invoke("service-orders", { body, headers: { "x-admin-token": getAdminToken() } });
@@ -145,6 +153,9 @@ export default function ServiceOrdersPanel() {
   };
   useEffect(() => { void loadOrders(); }, []);
 
+  const clients = useMemo(() => [...new Set(orders.map(order => order.clientName.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR")), [orders]);
+  const monthOptions = useMemo(() => [...new Set(orders.flatMap(order => [order.issueDate.slice(0, 7), order.createdAt.slice(0, 7)]).filter(Boolean))].sort().reverse(), [orders]);
+  const filteredOrders = useMemo(() => orders.filter(order => (monthFilter === "all" || (monthBasis === "issue" ? order.issueDate.slice(0, 7) : order.createdAt.slice(0, 7)) === monthFilter) && (activeTab !== "clients" || order.clientName === selectedClient)), [orders, monthFilter, monthBasis, activeTab, selectedClient]);
   const selectedCount = useMemo(() => draft.services.filter(service => service.selected).length, [draft.services]);
   const estimatedTotal = useMemo(() => draft.services.filter(service => service.selected && service.price !== null).reduce((sum, service) => sum + service.price! * (service.quantity || 1), 0), [draft.services]);
   const updateDraft = (updates: Partial<OrderPayload>) => setDraft(current => ({ ...current, ...updates }));
@@ -192,10 +203,16 @@ export default function ServiceOrdersPanel() {
   };
 
   return <section className="service-orders-panel space-y-7">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.2em] text-[#00c868]">DOCUMENTOS DE CLIENTE</p><h2 className="mt-2 text-3xl font-bold text-white">Ordens de serviço</h2><p className="mt-2 text-sm text-zinc-400">Preencha a contratação, salve no painel e gere o PDF para o cliente.</p></div><button type="button" onClick={resetDraft} className="admin-primary inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"><FilePlus2 size={17} />Nova OS</button></header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.2em] text-[#00c868]">DOCUMENTOS DE CLIENTE</p><h2 className="mt-2 text-3xl font-bold text-white">Ordens de serviço</h2><p className="mt-2 text-sm text-zinc-400">Consulte as OS por mês ou cliente.</p></div>{activeTab === "orders" && <button type="button" onClick={resetDraft} className="admin-primary inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"><FilePlus2 size={17} />Nova OS</button>}</header>
+    <nav className="flex gap-2 border-b border-[#011d44]/15 pb-3"><button type="button" onClick={() => setActiveTab("orders")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "orders" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>Ordens de serviço</button><button type="button" onClick={() => setActiveTab("clients")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "clients" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>Clientes</button></nav>
+    <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[#011d44]/15 bg-[#f7f0d6]/50 p-4">
+      <label className="text-xs font-semibold text-zinc-500">Mês<select value={monthFilter} onChange={event => setMonthFilter(event.target.value)} className="admin-input mt-1 block min-w-48 rounded-lg border px-3 py-2 text-sm"><option value="all">Todos os meses</option>{monthOptions.map(month => <option key={month} value={month}>{new Date(`${month}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</option>)}</select></label>
+      <label className="text-xs font-semibold text-zinc-500">Considerar mês<select value={monthBasis} onChange={event => setMonthBasis(event.target.value as "issue" | "created")} className="admin-input mt-1 block min-w-48 rounded-lg border px-3 py-2 text-sm"><option value="issue">Data da OS</option><option value="created">Data de cadastro da OS</option></select></label>
+    </div>
+    {activeTab === "clients" && <section className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5"><h3 className="font-bold text-white">Clientes cadastrados</h3><p className="mt-1 text-xs text-zinc-500">Os clientes são cadastrados ao criar uma OS. Selecione um para consultar suas ordens.</p>{clients.length ? <div className="mt-4 flex flex-wrap gap-2">{clients.map(clientName => <button key={clientName} type="button" onClick={() => setSelectedClient(clientName)} className={`rounded-lg border px-3 py-2 text-sm ${selectedClient === clientName ? "border-[#011d44] bg-[#011d44] text-[#f7f0d6]" : "border-zinc-700 text-zinc-300"}`}>{clientName}</button>)}</div> : <p className="mt-4 text-sm text-zinc-500">Ainda não há clientes cadastrados.</p>}</section>}
 
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(330px,.75fr)]">
-      <form onSubmit={event => { event.preventDefault(); void saveOrder(); }} className="admin-card space-y-6 rounded-2xl border p-5 sm:p-7">
+      {activeTab === "orders" && <form onSubmit={event => { event.preventDefault(); void saveOrder(); }} className="admin-card space-y-6 rounded-2xl border p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"><div><h3 className="text-xl font-bold text-white">{editingId ? "Editar ordem de serviço" : "Dados da OS"}</h3><p className="mt-1 text-xs text-zinc-500">Número gerado automaticamente: <strong className="text-[#00c868]">{draft.orderNumber}</strong></p></div><span className="text-xs font-semibold text-zinc-500">{selectedCount} serviços selecionados</span></div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Nome do cliente<input required maxLength={180} value={draft.clientName} onChange={event => updateDraft({ clientName: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Nome ou razão social" /></label>
@@ -213,10 +230,10 @@ export default function ServiceOrdersPanel() {
 
         <div className="os-total rounded-xl border p-4"><p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Preço final</p><p className="mt-1 text-2xl font-bold text-white">{money(estimatedTotal)}</p></div>
         <div className="flex flex-col gap-3 sm:flex-row"><button type="submit" disabled={isSaving} className="admin-primary inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-60"><Plus size={17} />{isSaving ? "Salvando..." : editingId ? "Salvar alterações" : "Salvar OS"}</button><button type="button" disabled={isSaving} onClick={() => void saveOrder(true)} className="os-pdf-button inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold disabled:opacity-60"><Download size={17} />Salvar e gerar PDF</button></div>
-      </form>
+      </form>}
 
-      <aside className="admin-card h-fit rounded-2xl border p-5 sm:p-6"><div className="flex items-center gap-3 border-b pb-4"><ClipboardList className="text-[#00c868]" size={20} /><div><h3 className="text-xl font-bold text-white">OS salvas</h3><p className="text-xs text-zinc-500">{orders.length} ordens de serviço</p></div></div>
-        {isLoading ? <p className="py-8 text-center text-sm text-zinc-500">Carregando ordens...</p> : orders.length ? <div className="mt-2 divide-y">{orders.map(order => <article key={order.id} className="py-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-xs font-bold text-[#00c868]">{order.orderNumber}</p><h4 className="mt-1 truncate text-sm font-semibold text-white">{order.clientName}</h4><p className="mt-1 text-xs text-zinc-500">{formatDate(order.issueDate)} · {order.services.filter(service => service.selected).length} serviços</p></div><button type="button" onClick={() => editOrder(order)} className="theme-toggle rounded-lg border p-2" aria-label={`Editar ${order.orderNumber}`}><Pencil size={15} /></button></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => void previewOrder(order)} className="os-pdf-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Eye size={14} />Visualizar PDF</button><button type="button" onClick={() => void generateOrderPdf(order).catch(error => showError(error instanceof Error ? error.message : "Não foi possível gerar o PDF."))} className="os-pdf-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Download size={14} />Baixar PDF</button><button type="button" onClick={() => void deleteOrder(order)} className="os-delete-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Trash2 size={14} />Excluir</button></div></article>)}</div> : <p className="py-10 text-center text-sm text-zinc-500">Nenhuma OS salva ainda.</p>}
+      <aside className="admin-card h-fit rounded-2xl border p-5 sm:p-6"><div className="flex items-center gap-3 border-b pb-4"><ClipboardList className="text-[#00c868]" size={20} /><div><h3 className="text-xl font-bold text-white">OS salvas</h3><p className="text-xs text-zinc-500">{filteredOrders.length} ordens de serviço</p></div></div>
+        {isLoading ? <p className="py-8 text-center text-sm text-zinc-500">Carregando ordens...</p> : filteredOrders.length ? <div className="mt-2 divide-y">{filteredOrders.map(order => <article key={order.id} className="py-4"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="text-xs font-bold text-[#00c868]">{order.orderNumber}</p><h4 className="mt-1 truncate text-sm font-semibold text-white">{order.clientName}</h4><p className="mt-1 text-xs text-zinc-500">{formatDate(order.issueDate)} · {order.services.filter(service => service.selected).length} serviços</p></div><button type="button" onClick={() => editOrder(order)} className="theme-toggle rounded-lg border p-2" aria-label={`Editar ${order.orderNumber}`}><Pencil size={15} /></button></div><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={() => void previewOrder(order)} className="os-pdf-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Eye size={14} />Visualizar PDF</button><button type="button" onClick={() => void generateOrderPdf(order).catch(error => showError(error instanceof Error ? error.message : "Não foi possível gerar o PDF."))} className="os-pdf-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Download size={14} />Baixar PDF</button><button type="button" onClick={() => void deleteOrder(order)} className="os-delete-button inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold"><Trash2 size={14} />Excluir</button></div></article>)}</div> : <p className="py-10 text-center text-sm text-zinc-500">Nenhuma OS salva neste filtro.</p>}
       </aside>
     </div>
     {previewUrl && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Visualização da ordem de serviço"><div className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#011d44]/20 bg-[#f7f0d6] shadow-2xl"><div className="flex items-center justify-between border-b border-[#011d44]/15 px-4 py-3 text-[#011d44]"><strong>Visualizar ordem de serviço</strong><button type="button" onClick={() => setPreviewUrl(null)} className="rounded-lg p-2 hover:bg-[#011d44]/10" aria-label="Fechar visualização"><X size={18} /></button></div><iframe title="Pré-visualização do PDF da ordem de serviço" src={previewUrl} className="min-h-0 flex-1" /></div></div>}
