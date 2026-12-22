@@ -47,6 +47,7 @@ export default function FinancePanel() {
   const [client, setClient] = useState("");
   const [amount, setAmount] = useState("");
   const [dueDate, setDueDate] = useState("");
+  const [hasDueDate, setHasDueDate] = useState(true);
   const [received, setReceived] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -64,7 +65,7 @@ export default function FinancePanel() {
   };
   useEffect(() => { void loadEntries(); }, []);
 
-  const monthEntries = useMemo(() => entries.filter(entry => entry.month === selectedMonth), [entries, selectedMonth]);
+  const monthEntries = useMemo(() => entries.filter(entry => entry.month === selectedMonth).sort((first, second) => Number(Boolean(first.dueDate)) - Number(Boolean(second.dueDate)) || (first.dueDate || "").localeCompare(second.dueDate || "")), [entries, selectedMonth]);
   const paid = monthEntries.filter(entry => entry.received).reduce((sum, entry) => sum + entry.amount, 0);
   const pending = monthEntries.filter(entry => !entry.received).reduce((sum, entry) => sum + entry.amount, 0);
   const total = paid + pending;
@@ -75,12 +76,12 @@ export default function FinancePanel() {
   })), [entries]);
   const chartMax = Math.max(1, ...monthlyChart.flatMap(item => [item.paid, item.pending]));
 
-  const resetForm = () => { setEditing(null); setTitle(""); setClient(""); setAmount(""); setDueDate(""); setReceived(false); };
+  const resetForm = () => { setEditing(null); setTitle(""); setClient(""); setAmount(""); setDueDate(""); setHasDueDate(true); setReceived(false); };
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const isoDate = received ? null : toIsoDate(dueDate);
-    if (!received && !isoDate) {
-      showError("Informe uma data válida no formato dd/mm/aaaa.");
+    const isoDate = received || !hasDueDate ? null : toIsoDate(dueDate);
+    if (!received && hasDueDate && !isoDate) {
+      showError("Informe uma data válida no formato dd/mm/aaaa ou marque que ainda não tem data prevista.");
       return;
     }
     setIsSaving(true);
@@ -92,7 +93,7 @@ export default function FinancePanel() {
     } catch (error) { showError(error instanceof Error ? error.message : "Não foi possível salvar o lançamento."); }
     finally { setIsSaving(false); }
   };
-  const editEntry = (entry: Entry) => { setEditing(entry.id); setTitle(entry.title); setClient(entry.client); setAmount(String(entry.amount)); setDueDate(toBrazilianDate(entry.dueDate || "")); setReceived(entry.received); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const editEntry = (entry: Entry) => { setEditing(entry.id); setTitle(entry.title); setClient(entry.client); setAmount(String(entry.amount)); setDueDate(toBrazilianDate(entry.dueDate || "")); setHasDueDate(Boolean(entry.dueDate)); setReceived(entry.received); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const toggleReceived = async (entry: Entry) => {
     const nextReceived = !entry.received;
     const nextDate = nextReceived ? null : `${entry.month}-01`;
@@ -127,14 +128,15 @@ export default function FinancePanel() {
       <form onSubmit={submit} className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5 sm:p-6"><div className="flex items-center justify-between"><div><h3 className="font-bold text-white">{editing ? "Editar lançamento" : "Novo lançamento"}</h3><p className="mt-1 text-xs text-zinc-500">Mês de referência: {monthOptions.find(option => option.value === selectedMonth)?.label}</p></div>{editing && <button type="button" onClick={resetForm} className="text-zinc-400 hover:text-white" aria-label="Cancelar edição"><X size={18} /></button>}</div>
         <label className="block text-xs font-semibold text-zinc-400">Nome do lançamento<input required value={title} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Identidade visual" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label>
         <label className="block text-xs font-semibold text-zinc-400">Nome do cliente<input required value={client} onChange={event => setClient(event.target.value)} placeholder="Nome do cliente" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label>
-        <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-semibold text-zinc-400">Valor (R$)<input required min="0.01" step="0.01" type="number" value={amount} onChange={event => setAmount(event.target.value)} placeholder="0,00" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label><label className="block text-xs font-semibold text-zinc-400">Data de recebimento<input type="text" inputMode="numeric" maxLength={10} value={dueDate} onChange={event => setDueDate(toDateInput(event.target.value))} placeholder="dd/mm/aaaa" disabled={received} required={!received} className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-[#00c868] disabled:opacity-40" /></label></div>
+        <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-semibold text-zinc-400">Valor (R$)<input required min="0.01" step="0.01" type="number" value={amount} onChange={event => setAmount(event.target.value)} placeholder="0,00" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label><label className="block text-xs font-semibold text-zinc-400">Data de recebimento<input type="text" inputMode="numeric" maxLength={10} value={dueDate} onChange={event => setDueDate(toDateInput(event.target.value))} placeholder="dd/mm/aaaa" disabled={received || !hasDueDate} required={!received && hasDueDate} className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-[#00c868] disabled:opacity-40" /></label></div>
+        <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 text-sm text-zinc-300"><input type="checkbox" checked={!hasDueDate} disabled={received} onChange={event => { setHasDueDate(!event.target.checked); if (event.target.checked) setDueDate(""); }} className="h-4 w-4 accent-emerald-400" />Ainda não sei a data de recebimento</label>
         <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3 text-sm text-zinc-300"><input type="checkbox" checked={received} onChange={event => setReceived(event.target.checked)} className="h-4 w-4 accent-emerald-400" />Já recebido</label>
         <button disabled={isSaving} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00c868] px-4 py-3 text-sm font-bold text-black transition hover:bg-[#12db78] disabled:opacity-50"><Plus size={17} />{isSaving ? "Salvando..." : editing ? "Salvar alterações" : "Adicionar lançamento"}</button>
       </form>
     </div>
 
     <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/70"><div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4"><div><h3 className="font-bold text-white">Lançamentos</h3><p className="mt-1 text-xs text-zinc-500">{monthEntries.length} {monthEntries.length === 1 ? "lançamento" : "lançamentos"} em {monthOptions.find(option => option.value === selectedMonth)?.label}</p></div></div>
-      {isLoading ? <div className="px-5 py-12 text-center text-sm text-zinc-500">Carregando lançamentos da nuvem...</div> : monthEntries.length ? <div className="divide-y divide-zinc-800">{monthEntries.map(entry => <article key={entry.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><h4 className="font-semibold text-white">{entry.title}</h4><p className="mt-1 text-sm text-zinc-400">{entry.client} <span className="mx-1 text-zinc-700">·</span> {entry.received ? <span className="text-emerald-400">Já recebido</span> : <span className="text-amber-300">Recebimento em {toBrazilianDate(entry.dueDate || "")}</span>}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><span className={`font-bold ${entry.received ? "text-emerald-400" : "text-amber-300"}`}>{money(entry.amount)}</span><button onClick={() => editEntry(entry)} className="rounded-lg border border-zinc-800 p-2 text-zinc-400 hover:text-white" aria-label={`Editar ${entry.title}`}><Pencil size={15} /></button><button onClick={() => void deleteEntry(entry.id)} className="rounded-lg border border-red-500/20 p-2 text-red-400 hover:bg-red-500/10" aria-label={`Excluir ${entry.title}`}><Trash2 size={15} /></button><button onClick={() => void toggleReceived(entry)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${entry.received ? "border-zinc-700 text-zinc-400 hover:text-white" : "border-emerald-500/25 text-emerald-400 hover:bg-emerald-500/10"}`} title={entry.received ? "Marcar como a receber" : "Marcar como recebido"}>{entry.received ? <X size={15} /> : <Check size={15} />}</button></div></article>)}</div> : <div className="px-5 py-12 text-center text-sm text-zinc-500">Nenhum lançamento neste mês. Adicione o primeiro ao lado.</div>}
+      {isLoading ? <div className="px-5 py-12 text-center text-sm text-zinc-500">Carregando lançamentos da nuvem...</div> : monthEntries.length ? <div className="divide-y divide-zinc-800">{monthEntries.map(entry => <article key={entry.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><h4 className="font-semibold text-white">{entry.title}</h4><p className="mt-1 text-sm text-zinc-400">{entry.client} <span className="mx-1 text-zinc-700">·</span> {entry.received ? <span className="text-emerald-400">Já recebido</span> : entry.dueDate ? <span className="text-amber-300">Recebimento em {toBrazilianDate(entry.dueDate)}</span> : <span className="text-zinc-500">Sem data prevista</span>}</p></div><div className="flex items-center justify-between gap-4 sm:justify-end"><span className={`font-bold ${entry.received ? "text-emerald-400" : "text-amber-300"}`}>{money(entry.amount)}</span><button onClick={() => editEntry(entry)} className="rounded-lg border border-zinc-800 p-2 text-zinc-400 hover:text-white" aria-label={`Editar ${entry.title}`}><Pencil size={15} /></button><button onClick={() => void deleteEntry(entry.id)} className="rounded-lg border border-red-500/20 p-2 text-red-400 hover:bg-red-500/10" aria-label={`Excluir ${entry.title}`}><Trash2 size={15} /></button><button onClick={() => void toggleReceived(entry)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${entry.received ? "border-zinc-700 text-zinc-400 hover:text-white" : "border-emerald-500/25 text-emerald-400 hover:bg-emerald-500/10"}`} title={entry.received ? "Marcar como a receber" : "Marcar como recebido"}>{entry.received ? <X size={15} /> : <Check size={15} />}</button></div></article>)}</div> : <div className="px-5 py-12 text-center text-sm text-zinc-500">Nenhum lançamento neste mês. Adicione o primeiro ao lado.</div>}
     </div>
   </section>;
 }

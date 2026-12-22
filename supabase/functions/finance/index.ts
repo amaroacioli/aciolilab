@@ -33,7 +33,7 @@ serve(async req => {
     }
     if (body.action === 'save') {
       const entry = body.entry;
-      if (!entry || (entry.id !== undefined && !uuidPattern.test(entry.id)) || typeof entry.title !== 'string' || !entry.title.trim() || entry.title.length > 180 || typeof entry.client !== 'string' || !entry.client.trim() || entry.client.length > 180 || !Number.isFinite(entry.amount) || entry.amount <= 0 || entry.amount > 9999999999.99 || !monthPattern.test(entry.month) || typeof entry.received !== 'boolean' || (entry.received ? entry.dueDate !== null : typeof entry.dueDate !== 'string' || !datePattern.test(entry.dueDate))) {
+      if (!entry || (entry.id !== undefined && !uuidPattern.test(entry.id)) || typeof entry.title !== 'string' || !entry.title.trim() || entry.title.length > 180 || typeof entry.client !== 'string' || !entry.client.trim() || entry.client.length > 180 || !Number.isFinite(entry.amount) || entry.amount <= 0 || entry.amount > 9999999999.99 || !monthPattern.test(entry.month) || typeof entry.received !== 'boolean' || (entry.received ? entry.dueDate !== null : entry.dueDate !== null && (typeof entry.dueDate !== 'string' || !datePattern.test(entry.dueDate)))) {
         return response({ error: 'Confira os dados do lançamento e a data de recebimento.' }, 400);
       }
       const row = { ...(entry.id ? { id: entry.id } : {}), title: entry.title.trim(), client: entry.client.trim(), amount: Math.round(entry.amount * 100) / 100, reference_month: entry.month, due_date: entry.dueDate, received: entry.received };
