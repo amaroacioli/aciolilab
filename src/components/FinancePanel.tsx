@@ -79,8 +79,8 @@ export default function FinancePanel() {
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     const isoDate = received ? null : toIsoDate(dueDate);
-    if (!received && (!isoDate || !isoDate.startsWith(`${selectedMonth}-`))) {
-      showError("Informe uma data válida no formato dd/mm/aaaa, dentro do mês de referência selecionado.");
+    if (!received && !isoDate) {
+      showError("Informe uma data válida no formato dd/mm/aaaa.");
       return;
     }
     setIsSaving(true);
@@ -124,7 +124,7 @@ export default function FinancePanel() {
         <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm"><span className="text-emerald-400">Recebido: <b>{money(entries.filter(item => item.month.startsWith("2026") && item.received).reduce((sum, item) => sum + item.amount, 0))}</b></span><span className="text-amber-300">A receber: <b>{money(entries.filter(item => item.month.startsWith("2026") && !item.received).reduce((sum, item) => sum + item.amount, 0))}</b></span></div>
       </div>
 
-      <form onSubmit={submit} className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5 sm:p-6"><div className="flex items-center justify-between"><div><h3 className="font-bold text-white">{editing ? "Editar lançamento" : "Novo lançamento"}</h3><p className="mt-1 text-xs text-zinc-500">Referência: {monthOptions.find(option => option.value === selectedMonth)?.label}</p></div>{editing && <button type="button" onClick={resetForm} className="text-zinc-400 hover:text-white" aria-label="Cancelar edição"><X size={18} /></button>}</div>
+      <form onSubmit={submit} className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5 sm:p-6"><div className="flex items-center justify-between"><div><h3 className="font-bold text-white">{editing ? "Editar lançamento" : "Novo lançamento"}</h3><p className="mt-1 text-xs text-zinc-500">Mês de referência: {monthOptions.find(option => option.value === selectedMonth)?.label}</p></div>{editing && <button type="button" onClick={resetForm} className="text-zinc-400 hover:text-white" aria-label="Cancelar edição"><X size={18} /></button>}</div>
         <label className="block text-xs font-semibold text-zinc-400">Nome do lançamento<input required value={title} onChange={event => setTitle(event.target.value)} placeholder="Ex.: Identidade visual" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label>
         <label className="block text-xs font-semibold text-zinc-400">Nome do cliente<input required value={client} onChange={event => setClient(event.target.value)} placeholder="Nome do cliente" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label>
         <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-semibold text-zinc-400">Valor (R$)<input required min="0.01" step="0.01" type="number" value={amount} onChange={event => setAmount(event.target.value)} placeholder="0,00" className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none focus:border-[#00c868]" /></label><label className="block text-xs font-semibold text-zinc-400">Data de recebimento<input type="text" inputMode="numeric" maxLength={10} value={dueDate} onChange={event => setDueDate(toDateInput(event.target.value))} placeholder="dd/mm/aaaa" disabled={received} required={!received} className="mt-2 w-full rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-3 text-sm text-white outline-none placeholder:text-zinc-600 focus:border-[#00c868] disabled:opacity-40" /></label></div>
