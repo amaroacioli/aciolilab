@@ -7,8 +7,8 @@ import { getAdminToken } from "@/lib/client-deliveries";
 import { showError, showSuccess } from "@/utils/toast";
 
 type ServiceLine = { id: string; name: string; description: string; selected: boolean; quantity: number | null; quantityUnit: string; details: string; price: number | null; priceNote: string; priceUnit: string };
-type ServiceOrder = { id: string; orderNumber: string; clientName: string; clientDocument: string; clientContact: string; issueDate: string; validUntil: string | null; responsible: string; notes: string; adBudget: number | null; services: ServiceLine[]; createdBy: string; createdAt: string };
-type DbOrder = { id: string; order_number: string; client_name: string; client_document: string; client_contact: string; issue_date: string; valid_until: string | null; responsible: string; notes: string; ad_budget: number | string | null; services: ServiceLine[]; created_by: string; created_at: string };
+type ServiceOrder = { id: string; orderNumber: string; clientName: string; clientDocument: string; clientContact: string; issueDate: string; validUntil: string | null; responsible: string; notes: string; adBudget: number | null; laborFee: number | null; services: ServiceLine[]; createdBy: string; createdAt: string };
+type DbOrder = { id: string; order_number: string; client_name: string; client_document: string; client_contact: string; issue_date: string; valid_until: string | null; responsible: string; notes: string; ad_budget: number | string | null; labor_fee: number | string | null; services: ServiceLine[]; created_by: string; created_at: string };
 type OrderPayload = Omit<ServiceOrder, "id" | "createdBy" | "createdAt"> & { id?: string };
 
 const serviceTemplates: ServiceLine[] = [
@@ -32,8 +32,9 @@ const toISODate = (date: string) => {
   const parsed = new Date(Number(year), Number(month) - 1, Number(day));
   return parsed.getFullYear() === Number(year) && parsed.getMonth() === Number(month) - 1 && parsed.getDate() === Number(day) ? `${year}-${month}-${day}` : null;
 };
-const fromDb = (order: DbOrder): ServiceOrder => ({ id: order.id, orderNumber: order.order_number, clientName: order.client_name, clientDocument: order.client_document, clientContact: order.client_contact, issueDate: order.issue_date, validUntil: order.valid_until, responsible: order.responsible, notes: order.notes, adBudget: order.ad_budget === null ? null : Number(order.ad_budget), services: order.services, createdBy: order.created_by, createdAt: order.created_at });
-const newOrder = (responsible: string): OrderPayload => ({ orderNumber: `OS-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, clientName: "", clientDocument: "", clientContact: "", issueDate: localToday(), validUntil: null, responsible, notes: "", adBudget: null, services: cloneServices() });
+const fromDb = (order: DbOrder): ServiceOrder => ({ id: order.id, orderNumber: order.order_number, clientName: order.client_name, clientDocument: order.client_document, clientContact: order.client_contact, issueDate: order.issue_date, validUntil: order.valid_until, responsible: order.responsible, notes: order.notes, adBudget: order.ad_budget === null ? null : Number(order.ad_budget), laborFee: order.labor_fee === null ? null : Number(order.labor_fee), services: order.services, createdBy: order.created_by, createdAt: order.created_at });
+const toDateInput = (value: string) => { const digits = value.replace(/\\D/g, "").slice(0, 8); return digits.length > 4 ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}` : digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits; };
+const newOrder = (responsible: string): OrderPayload => ({ orderNumber: `OS-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, clientName: "", clientDocument: "", clientContact: "", issueDate: formatDate(localToday()), validUntil: null, responsible, notes: "", adBudget: null, laborFee: null, services: cloneServices() });
 const priceText = (service: ServiceLine) => {
   if (service.price === null) return service.priceNote || "Valor a definir";
   if (service.priceNote.startsWith("De R$")) return `${service.priceNote} · Proposta fechada: ${money(service.price)}`;
@@ -79,9 +80,9 @@ async function generateOrderPdf(order: ServiceOrder) {
   doc.setFontSize(8.5);
   const infoLines = [
     `Cliente: ${order.clientName}`,
-    `CPF/CNPJ: ${order.clientDocument || "—"}    Contato: ${order.clientContact || "—"}`,
+    ...(order.clientDocument || order.clientContact ? [`${order.clientDocument ? `CPF/CNPJ: ${order.clientDocument}` : ""}${order.clientDocument && order.clientContact ? "    " : ""}${order.clientContact ? `Contato: ${order.clientContact}` : ""}`] : []),
     `Data da OS: ${formatDate(order.issueDate)}${order.validUntil ? `    Validade: ${formatDate(order.validUntil)}` : ""}`,
-    `Responsável: ${order.responsible || "—"}`,
+    ...(order.responsible ? [`Responsável: ${order.responsible}`] : []),
   ];
   infoLines.forEach((line, index) => doc.text(line, 14, 49 + index * 5));
   const selected = order.services.filter(service => service.selected);
@@ -101,7 +102,9 @@ async function generateOrderPdf(order: ServiceOrder) {
   const total = selected.filter(service => service.price !== null).reduce((sum, service) => sum + service.price! * (["por visita", "cada"].includes(service.priceUnit) && service.quantity !== null ? service.quantity : 1), 0);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
-  doc.text(`Total dos valores definidos: ${money(total)}`, 14, y);
+  doc.text(`Total dos serviços: ${money(total)}`, 14, y);
+  y += 6;
+  doc.text(`Mão de obra / gestão: ${order.laborFee === null ? "—" : money(order.laborFee)}`, 14, y);
   y += 10;
   if (order.adBudget !== null) {
     doc.setFillColor(...pale);
@@ -178,7 +181,12 @@ export default function ServiceOrdersPanel() {
   const saveOrder = async (downloadAfterSave = false) => {
     if (!draft.clientName.trim()) { showError("Informe o nome do cliente."); return; }
     if (!selectedCount) { showError("Selecione pelo menos um serviço para a OS."); return; }
-    const payload = { ...draft, id: editingId || undefined };
+    const issueDate = toISODate(draft.issueDate);
+    const validUntil = draft.validUntil ? toISODate(draft.validUntil) : null;
+    if (!issueDate) { showError("Informe uma data válida para a OS no formato dd/mm/aaaa."); return; }
+    if (draft.validUntil && !validUntil) { showError("Informe uma validade válida no formato dd/mm/aaaa."); return; }
+    if (draft.laborFee === null || !Number.isFinite(draft.laborFee) || draft.laborFee <= 0) { showError("Informe o valor da sua mão de obra/gestão."); return; }
+    const payload = { ...draft, issueDate, validUntil, id: editingId || undefined };
     setIsSaving(true);
     try {
       const result = await request({ action: "save", order: payload });
@@ -186,7 +194,7 @@ export default function ServiceOrdersPanel() {
       const saved = fromDb(result.order);
       setOrders(current => editingId ? current.map(order => order.id === editingId ? saved : order) : [saved, ...current]);
       setEditingId(saved.id);
-      setDraft({ ...payload, id: saved.id, orderNumber: saved.orderNumber, services: saved.services });
+      setDraft({ ...payload, id: saved.id, orderNumber: saved.orderNumber, issueDate: formatDate(saved.issueDate), validUntil: formatDate(saved.validUntil), services: saved.services });
       showSuccess("Ordem de serviço salva na nuvem.");
       if (downloadAfterSave) await generateOrderPdf(saved);
     } catch (error) { showError(error instanceof Error ? error.message : "Não foi possível salvar a OS."); }
@@ -195,7 +203,7 @@ export default function ServiceOrdersPanel() {
 
   const editOrder = (order: ServiceOrder) => {
     setEditingId(order.id);
-    setDraft({ id: order.id, orderNumber: order.orderNumber, clientName: order.clientName, clientDocument: order.clientDocument, clientContact: order.clientContact, issueDate: order.issueDate, validUntil: order.validUntil, responsible: order.responsible, notes: order.notes, adBudget: order.adBudget, services: order.services });
+    setDraft({ id: order.id, orderNumber: order.orderNumber, clientName: order.clientName, clientDocument: order.clientDocument, clientContact: order.clientContact, issueDate: formatDate(order.issueDate), validUntil: formatDate(order.validUntil), responsible: order.responsible, notes: order.notes, adBudget: order.adBudget, laborFee: order.laborFee, services: order.services });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const deleteOrder = async (order: ServiceOrder) => {
@@ -214,8 +222,8 @@ export default function ServiceOrdersPanel() {
           <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Nome do cliente<input required maxLength={180} value={draft.clientName} onChange={event => updateDraft({ clientName: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Nome ou razão social" /></label>
           <label className="text-xs font-semibold text-zinc-500">CPF/CNPJ<input value={draft.clientDocument} onChange={event => updateDraft({ clientDocument: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Documento do cliente" /></label>
           <label className="text-xs font-semibold text-zinc-500">Contato<input value={draft.clientContact} onChange={event => updateDraft({ clientContact: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Telefone ou e-mail" /></label>
-          <label className="text-xs font-semibold text-zinc-500">Data da OS<input required type="date" value={draft.issueDate} onChange={event => updateDraft({ issueDate: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" /></label>
-          <label className="text-xs font-semibold text-zinc-500">Validade da proposta<input type="date" value={draft.validUntil || ""} onChange={event => updateDraft({ validUntil: event.target.value || null })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" /></label>
+          <label className="text-xs font-semibold text-zinc-500">Data da OS<input required type="text" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" value={draft.issueDate} onChange={event => updateDraft({ issueDate: toDateInput(event.target.value) })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" /></label>
+          <label className="text-xs font-semibold text-zinc-500">Validade da proposta<input type="text" inputMode="numeric" maxLength={10} placeholder="dd/mm/aaaa" value={draft.validUntil || ""} onChange={event => updateDraft({ validUntil: toDateInput(event.target.value) || null })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" /></label>
           <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Responsável<input value={draft.responsible} onChange={event => updateDraft({ responsible: event.target.value })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Pessoa responsável pelo atendimento" /></label>
         </div>
 
@@ -233,7 +241,8 @@ export default function ServiceOrdersPanel() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-xs font-semibold text-zinc-500">Verba mensal de anúncios (opcional)<input type="number" min="0" step="0.01" value={draft.adBudget ?? ""} onChange={event => updateDraft({ adBudget: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="0,00" /></label>
+          <label className="text-xs font-semibold text-zinc-500">Saldo para anúncios (opcional)<input type="number" min="0" step="0.01" value={draft.adBudget ?? ""} onChange={event => updateDraft({ adBudget: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="0,00" /></label>
+          <label className="text-xs font-semibold text-zinc-500">Minha mão de obra / gestão (obrigatório)<input required type="number" min="0.01" step="0.01" value={draft.laborFee ?? ""} onChange={event => updateDraft({ laborFee: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-xl border px-3 py-3 text-sm" placeholder="Valor da sua gestão" /></label>
           <div className="os-total rounded-xl border p-3"><p className="text-xs font-semibold text-zinc-500">Total estimado dos valores definidos</p><p className="mt-1 text-xl font-bold text-white">{money(estimatedTotal)}</p><p className="mt-1 text-[11px] text-zinc-500">Valores “a partir de” ou em proposta podem mudar o total final.</p></div>
           <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Observações<textarea maxLength={8000} rows={4} value={draft.notes} onChange={event => updateDraft({ notes: event.target.value })} className="admin-input mt-2 w-full resize-y rounded-xl border px-3 py-3 text-sm" placeholder="Prazos, condições ou alinhamentos importantes" /></label>
         </div>
