@@ -99,14 +99,14 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   const selected = order.services.filter(service => service.selected);
   autoTable(doc, {
     startY: 72,
-    head: [["Serviço", "O que inclui / detalhes", "Quantidade", "Valor"]],
-    body: selected.map(service => [service.name, service.details.trim() || defaultServiceDetails(service), service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
+    head: [["Serviço", "O que inclui / detalhes", "Observações", "Quantidade", "Valor"]],
+    body: selected.map(service => [service.name, service.description.trim() || defaultServiceDetails(service), service.details.trim() || "—", service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
     theme: "grid",
     margin: { left: 14, right: 14 },
-    styles: { font: "helvetica", fontSize: 8, cellPadding: 3, textColor: navy, lineColor: [211, 204, 167], lineWidth: .2, overflow: "linebreak" },
+    styles: { font: "helvetica", fontSize: 7.5, cellPadding: 2.5, textColor: navy, lineColor: [211, 204, 167], lineWidth: .2, overflow: "linebreak" },
     headStyles: { fillColor: navy, textColor: cream, fontStyle: "bold" },
     alternateRowStyles: { fillColor: pale },
-    columnStyles: { 0: { cellWidth: 42, fontStyle: "bold" }, 1: { cellWidth: 62 }, 2: { cellWidth: 26 }, 3: { cellWidth: 52 } },
+    columnStyles: { 0: { cellWidth: 35, fontStyle: "bold" }, 1: { cellWidth: 55 }, 2: { cellWidth: 40 }, 3: { cellWidth: 25 }, 4: { cellWidth: 27 } },
   });
   let y = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 72;
   y += 10;
@@ -229,7 +229,8 @@ export default function ServiceOrdersPanel({ displayName }: { displayName: strin
             {service.selected && <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
               {service.quantityUnit && <label className="text-xs font-semibold text-zinc-500">Quantidade de {service.quantityUnit}<input type="number" min="0" step="1" value={service.quantity ?? ""} onChange={event => updateService(service.id, { quantity: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="Quantidade" /></label>}
               <label className="text-xs font-semibold text-zinc-500">Preço (R$)<input required type="number" min="0.01" step="0.01" value={service.price ?? ""} onChange={event => updateService(service.id, { price: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="0,00" /></label>
-              <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Observação (opcional)<textarea rows={2} value={service.details} onChange={event => updateService(service.id, { details: event.target.value })} className="admin-input mt-2 w-full resize-y rounded-lg border px-3 py-2.5 text-sm" placeholder="Detalhes adicionais deste serviço" /></label>
+              <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">O que inclui / detalhes<textarea rows={2} value={service.description} onChange={event => updateService(service.id, { description: event.target.value })} className="admin-input mt-2 w-full resize-y rounded-lg border px-3 py-2.5 text-sm" placeholder="Deixe em branco para usar a descrição padrão" /></label>
+              <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Observações (opcional)<textarea rows={2} value={service.details} onChange={event => updateService(service.id, { details: event.target.value })} className="admin-input mt-2 w-full resize-y rounded-lg border px-3 py-2.5 text-sm" placeholder="Anotações adicionais sobre este serviço" /></label>
             </div>}
           </article>)}</div>
         </div>
