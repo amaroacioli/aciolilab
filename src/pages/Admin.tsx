@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ClipboardList, LayoutDashboard, LogOut, Moon, Sun } from "lucide-react";
+import { ClipboardList, LayoutDashboard, LogOut, Moon, Settings, Sun } from "lucide-react";
 import { loginDeliveryAdmin } from "@/lib/client-deliveries";
 import { showError, showSuccess } from "@/utils/toast";
 import FinancePanel from "@/components/FinancePanel";
@@ -11,6 +11,8 @@ export default function Admin() {
   const [activeTab, setActiveTab] = useState<"dashboard" | "orders">("dashboard");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [displayNameInput, setDisplayNameInput] = useState("");
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [loginError, setLoginError] = useState("");
@@ -18,7 +20,10 @@ export default function Admin() {
 
   useEffect(() => {
     setIsAuthenticated(Boolean(localStorage.getItem("acioli_delivery_token") || sessionStorage.getItem("acioli_delivery_token")));
-    setDisplayName(localStorage.getItem("acioli_admin_username") || sessionStorage.getItem("acioli_admin_username") || "");
+    const nickname = localStorage.getItem("acioli_admin_username") || sessionStorage.getItem("acioli_admin_username") || "";
+    const savedDisplayName = localStorage.getItem("acioli_admin_display_name") || nickname;
+    setDisplayName(savedDisplayName);
+    setDisplayNameInput(savedDisplayName);
   }, []);
 
   const toggleTheme = () => {
@@ -38,7 +43,9 @@ export default function Admin() {
       storage.setItem("acioli_admin_username", username.trim());
       otherStorage.removeItem("acioli_admin_auth");
       otherStorage.removeItem("acioli_admin_username");
-      setDisplayName(username.trim());
+      const savedDisplayName = localStorage.getItem("acioli_admin_display_name") || username.trim();
+      setDisplayName(savedDisplayName);
+      setDisplayNameInput(savedDisplayName);
       setIsAuthenticated(true);
       setPassword("");
       showSuccess("Acesso autorizado.");
@@ -47,6 +54,19 @@ export default function Admin() {
       setLoginError(message);
       showError(message);
     }
+  };
+
+  const saveDisplayName = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextName = displayNameInput.trim();
+    if (!nextName) {
+      showError("Digite um nome para exibição.");
+      return;
+    }
+    localStorage.setItem("acioli_admin_display_name", nextName);
+    setDisplayName(nextName);
+    setIsSettingsOpen(false);
+    showSuccess("Nome de exibição salvo.");
   };
 
   const handleLogout = () => {
@@ -91,6 +111,10 @@ export default function Admin() {
           <button type="button" onClick={toggleTheme} className="theme-toggle inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold" aria-label={`Ativar tema ${isDark ? "claro" : "escuro"}`}>
             {isDark ? <Sun size={16} /> : <Moon size={16} />}{isDark ? "Tema claro" : "Tema escuro"}
           </button>
+          <div className="relative">
+            <button type="button" onClick={() => setIsSettingsOpen(open => !open)} className="theme-toggle rounded-full border p-2 opacity-70 hover:opacity-100" aria-label="Configurações de exibição" title="Configurações"><Settings size={16} /></button>
+            {isSettingsOpen && <form onSubmit={saveDisplayName} className="admin-card absolute right-0 top-12 z-50 w-72 rounded-2xl border p-4 shadow-xl"><h2 className="text-base font-bold">Nome de exibição</h2><p className="mt-1 text-xs opacity-70">Personalize como seu nome aparece na boas-vindas.</p><label className="mt-4 block text-xs font-semibold">Nome<input autoFocus maxLength={80} value={displayNameInput} onChange={event => setDisplayNameInput(event.target.value)} placeholder="Como quer ser chamado?" className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" /></label><div className="mt-3 flex justify-end gap-2"><button type="button" onClick={() => { setDisplayNameInput(displayName); setIsSettingsOpen(false); }} className="theme-toggle rounded-lg border px-3 py-2 text-xs font-semibold">Cancelar</button><button type="submit" className="admin-primary rounded-lg px-3 py-2 text-xs font-bold">Salvar</button></div></form>}
+          </div>
           <button type="button" onClick={handleLogout} className="theme-toggle inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold"><LogOut size={16} />Sair</button>
         </div>
       </header>
