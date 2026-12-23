@@ -50,7 +50,7 @@ const imageData = (src: string) => new Promise<{ data: string; width: number; he
   image.src = src;
 });
 
-async function generateOrderPdf(order: ServiceOrder, download = true): Promise<string> {
+async function generateOrderPdf(order: ServiceOrder, download = true, responsibleName = localStorage.getItem("acioli_admin_display_name") || order.createdBy): Promise<string> {
   const doc = new jsPDF({ format: "a4", unit: "mm" });
   const navy: [number, number, number] = [1, 29, 68];
   const cream: [number, number, number] = [247, 240, 214];
@@ -75,7 +75,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   doc.text("Serviços contratados e valores", 14, 41);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  const infoLines = [`Cliente: ${order.clientName}`, `Responsável: ${order.createdBy}`, `Data da OS: ${formatDate(order.issueDate)}`];
+  const infoLines = [`Cliente: ${order.clientName}`, `Responsável: ${responsibleName}`, `Data da OS: ${formatDate(order.issueDate)}`];
   infoLines.forEach((line, index) => doc.text(line, 14, 49 + index * 5));
   const selected = order.services.filter(service => service.selected);
   autoTable(doc, {
@@ -111,7 +111,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   return url;
 }
 
-export default function ServiceOrdersPanel() {
+export default function ServiceOrdersPanel({ displayName }: { displayName: string }) {
   const [orders, setOrders] = useState<ServiceOrder[]>([]);
   const [draft, setDraft] = useState<OrderPayload>(() => newOrder(localStorage.getItem("acioli_admin_username") || sessionStorage.getItem("acioli_admin_username") || ""));
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -153,7 +153,7 @@ export default function ServiceOrdersPanel() {
   const addManualService = () => updateDraft({ services: [...draft.services, { id: `manual-${crypto.randomUUID()}`, name: "", description: "", selected: true, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" }] });
   const resetDraft = () => { setEditingId(null); setDraft(newOrder(localStorage.getItem("acioli_admin_username") || sessionStorage.getItem("acioli_admin_username") || "")); };
   const previewOrder = async (order: ServiceOrder) => {
-    try { setPreviewUrl(await generateOrderPdf(order, false)); }
+    try { setPreviewUrl(await generateOrderPdf(order, false, displayName || order.createdBy)); }
     catch (error) { showError(error instanceof Error ? error.message : "Não foi possível visualizar o PDF."); }
   };
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
@@ -176,7 +176,7 @@ export default function ServiceOrdersPanel() {
       setEditingId(saved.id);
       setDraft({ ...payload, id: saved.id, orderNumber: saved.orderNumber, issueDate: formatDate(saved.issueDate), validUntil: formatDate(saved.validUntil), services: saved.services });
       showSuccess("Ordem de serviço salva na nuvem.");
-      if (downloadAfterSave) await generateOrderPdf(saved);
+      if (downloadAfterSave) await generateOrderPdf(saved, true, displayName || saved.createdBy);
     } catch (error) { showError(error instanceof Error ? error.message : "Não foi possível salvar a OS."); }
     finally { setIsSaving(false); }
   };

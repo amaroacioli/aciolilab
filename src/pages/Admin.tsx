@@ -34,6 +34,7 @@ export default function Admin() {
       if (error) return;
       const cloudName = (data as { displayName?: string | null }).displayName;
       if (cloudName) {
+        localStorage.setItem("acioli_admin_display_name", cloudName);
         setDisplayName(cloudName);
         setDisplayNameInput(cloudName);
         return;
@@ -153,7 +154,7 @@ export default function Admin() {
         <button type="button" onClick={() => setActiveTab("dashboard")} className="dashboard-tab inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold" style={{ background: activeTab === "dashboard" ? isDark ? "#f7f0d6" : "#012656" : "transparent", color: activeTab === "dashboard" ? isDark ? "#012656" : "#f7f0d6" : isDark ? "#f7f0d6" : "#012656", borderColor: isDark ? "rgba(247,240,214,.2)" : "rgba(1,38,86,.2)" }}><LayoutDashboard size={16} />Dashboard</button>
         <button type="button" onClick={() => setActiveTab("orders")} className="dashboard-tab inline-flex items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold" style={{ background: activeTab === "orders" ? isDark ? "#f7f0d6" : "#012656" : "transparent", color: activeTab === "orders" ? isDark ? "#012656" : "#f7f0d6" : isDark ? "#f7f0d6" : "#012656", borderColor: isDark ? "rgba(247,240,214,.2)" : "rgba(1,38,86,.2)" }}><ClipboardList size={16} />Ordens de serviço</button>
       </nav>
-      {activeTab === "dashboard" ? <FinancePanel /> : <ServiceOrdersPanel />}
+      {activeTab === "dashboard" ? <FinancePanel /> : <ServiceOrdersPanel displayName={displayName} />}
     </div>
   </main>;
 }
