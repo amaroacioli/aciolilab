@@ -35,6 +35,22 @@ const toISODate = (date: string) => {
 const fromDb = (order: DbOrder): ServiceOrder => ({ id: order.id, orderNumber: order.order_number, clientName: order.client_name, clientDocument: order.client_document, clientContact: order.client_contact, issueDate: order.issue_date, validUntil: order.valid_until, responsible: order.responsible, notes: order.notes, adBudget: order.ad_budget === null ? null : Number(order.ad_budget), laborFee: order.labor_fee === null ? null : Number(order.labor_fee), services: order.services.map(service => service.id === "reels" ? { ...service, id: "video", name: "Vídeo" } : service), createdBy: order.created_by, createdAt: order.created_at });
 const toDateInput = (value: string) => { const digits = value.replace(/[^0-9]/g, "").slice(0, 8); return digits.length > 4 ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}` : digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits; };
 const newOrder = (responsible: string): OrderPayload => ({ orderNumber: `OS-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, clientName: "", clientDocument: "", clientContact: "", issueDate: formatDate(localToday()), validUntil: null, responsible, notes: "", adBudget: null, laborFee: null, services: cloneServices() });
+const defaultServiceDetails = (service: ServiceLine) => {
+  const quantity = service.quantity || 1;
+  const unit = service.quantityUnit || "unidades";
+  const amount = `${quantity} ${unit}`;
+  const templates: Record<string, string> = {
+    video: `Produção e edição de ${quantity} ${quantity === 1 ? "vídeo" : "vídeos"}, com entrega digital do material final.`,
+    "extra-visit": `${quantity} ${quantity === 1 ? "visita" : "visitas"} de gravação para captação de conteúdo em local combinado.`,
+    art: `Criação de ${quantity} ${quantity === 1 ? "arte digital" : "artes digitais"} para publicação, incluindo até 2 rodadas de ajustes.`,
+    carousel: `Criação de carrossel com ${quantity} ${quantity === 1 ? "lâmina" : "lâminas"}, organizado e preparado para publicação.`,
+    website: `Desenvolvimento de site institucional responsivo com ${quantity} ${quantity === 1 ? "página" : "páginas"}, conforme conteúdo e estrutura alinhados. Domínio e hospedagem não inclusos.`,
+    landing: "Desenvolvimento de landing page responsiva, com conteúdo e chamada para ação definidos conforme briefing.",
+    "bio-form": "Criação de formulário ou página de links na bio para centralizar as informações e canais fornecidos pelo cliente.",
+    ads: "Configuração e gestão de campanhas nas plataformas acordadas, com acompanhamento. A verba de anúncios não está inclusa.",
+  };
+  return templates[service.id] || `Execução de ${amount} de ${service.name}, conforme escopo alinhado com o cliente.`;
+};
 const imageData = (src: string) => new Promise<{ data: string; width: number; height: number }>((resolve, reject) => {
   const image = new Image();
   image.onload = () => {
@@ -84,7 +100,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   autoTable(doc, {
     startY: 72,
     head: [["Serviço", "O que inclui / detalhes", "Quantidade", "Valor"]],
-    body: selected.map(service => [service.name, service.details.trim() || "—", service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
+    body: selected.map(service => [service.name, service.details.trim() || defaultServiceDetails(service), service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
     theme: "grid",
     margin: { left: 14, right: 14 },
     styles: { font: "helvetica", fontSize: 8, cellPadding: 3, textColor: navy, lineColor: [211, 204, 167], lineWidth: .2, overflow: "linebreak" },
