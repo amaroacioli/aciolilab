@@ -118,7 +118,7 @@ export default function ServiceOrdersPanel() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"orders" | "clients">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "saved" | "clients">("orders");
   const [monthFilter, setMonthFilter] = useState("all");
   const [monthBasis, setMonthBasis] = useState<"issue" | "created">("issue");
   const [selectedClient, setSelectedClient] = useState("");
@@ -194,14 +194,14 @@ export default function ServiceOrdersPanel() {
 
   return <section className="service-orders-panel space-y-7">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.2em] text-[#00c868]">DOCUMENTOS DE CLIENTE</p><h2 className="mt-2 text-3xl font-bold text-white">Ordens de serviço</h2><p className="mt-2 text-sm text-zinc-400">Consulte as OS por mês ou cliente.</p></div>{activeTab === "orders" && <button type="button" onClick={resetDraft} className="admin-primary inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"><FilePlus2 size={17} />Nova OS</button>}</header>
-    <nav className="flex gap-2 border-b border-[#011d44]/15 pb-3"><button type="button" onClick={() => setActiveTab("orders")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "orders" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>Ordens de serviço</button><button type="button" onClick={() => setActiveTab("clients")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "clients" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>Clientes</button></nav>
+    <nav className="flex flex-wrap gap-2 border-b border-[#011d44]/15 pb-3"><button type="button" onClick={() => setActiveTab("orders")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "orders" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>Nova OS</button><button type="button" onClick={() => setActiveTab("saved")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "saved" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>OS salvas</button><button type="button" onClick={() => setActiveTab("clients")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "clients" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>Clientes</button></nav>
     <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[#011d44]/15 bg-[#f7f0d6]/50 p-4">
       <label className="text-xs font-semibold text-zinc-500">Mês<select value={monthFilter} onChange={event => setMonthFilter(event.target.value)} className="admin-input mt-1 block min-w-48 rounded-lg border px-3 py-2 text-sm"><option value="all">Todos os meses</option>{monthOptions.map(month => <option key={month} value={month}>{new Date(`${month}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</option>)}</select></label>
       <label className="text-xs font-semibold text-zinc-500">Considerar mês<select value={monthBasis} onChange={event => setMonthBasis(event.target.value as "issue" | "created")} className="admin-input mt-1 block min-w-48 rounded-lg border px-3 py-2 text-sm"><option value="issue">Data da OS</option><option value="created">Data de cadastro da OS</option></select></label>
     </div>
     {activeTab === "clients" && <section className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-5"><h3 className="font-bold text-white">Clientes cadastrados</h3><p className="mt-1 text-xs text-zinc-500">Os clientes são cadastrados ao criar uma OS. Selecione um para consultar suas ordens.</p>{clients.length ? <div className="mt-4 flex flex-wrap gap-2">{clients.map(clientName => <button key={clientName} type="button" onClick={() => setSelectedClient(clientName)} className={`rounded-lg border px-3 py-2 text-sm ${selectedClient === clientName ? "border-[#011d44] bg-[#011d44] text-[#f7f0d6]" : "border-zinc-700 text-zinc-300"}`}>{clientName}</button>)}</div> : <p className="mt-4 text-sm text-zinc-500">Ainda não há clientes cadastrados.</p>}</section>}
 
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(330px,.75fr)]">
+    <div className={`grid gap-6 ${activeTab === "orders" ? "xl:grid-cols-[minmax(0,1.25fr)_minmax(330px,.75fr)]" : "grid-cols-1"}`}>
       {activeTab === "orders" && <form onSubmit={event => { event.preventDefault(); void saveOrder(); }} className="admin-card space-y-6 rounded-2xl border p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4"><div><h3 className="text-xl font-bold text-white">{editingId ? "Editar ordem de serviço" : "Dados da OS"}</h3><p className="mt-1 text-xs text-zinc-500">Número gerado automaticamente: <strong className="text-[#00c868]">{draft.orderNumber}</strong></p></div><span className="text-xs font-semibold text-zinc-500">{selectedCount} serviços selecionados</span></div>
         <div className="grid gap-4 sm:grid-cols-2">
