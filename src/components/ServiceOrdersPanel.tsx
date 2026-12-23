@@ -81,7 +81,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   autoTable(doc, {
     startY: 72,
     head: [["Serviço", "Quantidade", "Preço"]],
-    body: selected.map(service => [service.name, service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
+    body: selected.map(service => [`${service.name}${service.details.trim() ? `\nObservação: ${service.details.trim()}` : ""}`, service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
     theme: "grid",
     margin: { left: 14, right: 14 },
     styles: { font: "helvetica", fontSize: 8, cellPadding: 3, textColor: navy, lineColor: [211, 204, 167], lineWidth: .2, overflow: "linebreak" },
@@ -91,21 +91,11 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   });
   let y = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 72;
   y += 10;
+  if (y > 260) { doc.addPage(); y = 24; }
   const total = selected.reduce((sum, service) => sum + (service.price || 0) * (service.quantity || 1), 0);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.text(`Preço final: ${money(total)}`, 196, y, { align: "right" });
-  y += 12;
-  if (y > 230) { doc.addPage(); y = 24; }
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.text("Assinaturas", 14, y + 5);
-  doc.setDrawColor(...navy);
-  doc.line(14, y + 29, 91, y + 29);
-  doc.line(119, y + 29, 196, y + 29);
-  doc.setFontSize(8);
-  doc.text("ACIOLI COMPANY · CONTRATADA", 14, y + 34);
-  doc.text(order.clientName, 119, y + 34);
   doc.setDrawColor(...navy);
   doc.line(14, 278, 196, 278);
   doc.setFontSize(9);
@@ -224,6 +214,7 @@ export default function ServiceOrdersPanel() {
             {service.selected && <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
               {service.quantityUnit && <label className="text-xs font-semibold text-zinc-500">Quantidade de {service.quantityUnit}<input type="number" min="0" step="1" value={service.quantity ?? ""} onChange={event => updateService(service.id, { quantity: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="Quantidade" /></label>}
               <label className="text-xs font-semibold text-zinc-500">Preço (R$)<input required type="number" min="0.01" step="0.01" value={service.price ?? ""} onChange={event => updateService(service.id, { price: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="0,00" /></label>
+              <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Observação (opcional)<textarea maxLength={500} rows={2} value={service.details} onChange={event => updateService(service.id, { details: event.target.value })} className="admin-input mt-2 w-full resize-y rounded-lg border px-3 py-2.5 text-sm" placeholder="Detalhes adicionais deste serviço" /></label>
             </div>}
           </article>)}</div>
         </div>
