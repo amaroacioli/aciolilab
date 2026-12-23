@@ -83,14 +83,14 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   const selected = order.services.filter(service => service.selected);
   autoTable(doc, {
     startY: 72,
-    head: [["Serviço", "Quantidade", "Preço"]],
-    body: selected.map(service => [`${service.name}${service.details.trim() ? `\nObservação: ${service.details.trim()}` : ""}`, service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
+    head: [["Serviço", "O que inclui / detalhes", "Quantidade", "Valor"]],
+    body: selected.map(service => [service.name, service.details.trim() || "—", service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
     theme: "grid",
     margin: { left: 14, right: 14 },
     styles: { font: "helvetica", fontSize: 8, cellPadding: 3, textColor: navy, lineColor: [211, 204, 167], lineWidth: .2, overflow: "linebreak" },
     headStyles: { fillColor: navy, textColor: cream, fontStyle: "bold" },
     alternateRowStyles: { fillColor: pale },
-    columnStyles: { 0: { cellWidth: 88, fontStyle: "bold" }, 1: { cellWidth: 38 }, 2: { cellWidth: 58 } },
+    columnStyles: { 0: { cellWidth: 42, fontStyle: "bold" }, 1: { cellWidth: 62 }, 2: { cellWidth: 26 }, 3: { cellWidth: 52 } },
   });
   let y = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 72;
   y += 10;
@@ -98,7 +98,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   const total = selected.reduce((sum, service) => sum + (service.price || 0) * (service.quantity || 1), 0);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
-  doc.text(`Preço final: ${money(total)}`, 196, y, { align: "right" });
+  doc.text(`Valor final: ${money(total)}`, 196, y, { align: "right" });
   const url = URL.createObjectURL(doc.output("blob"));
   if (download) {
     const link = document.createElement("a");
@@ -218,7 +218,7 @@ export default function ServiceOrdersPanel({ displayName }: { displayName: strin
           </article>)}</div>
         </div>
 
-        <div className="os-total rounded-xl border p-4"><p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Preço final</p><p className="mt-1 text-2xl font-bold text-white">{money(estimatedTotal)}</p></div>
+        <div className="os-total rounded-xl border p-4"><p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Valor final</p><p className="mt-1 text-2xl font-bold text-white">{money(estimatedTotal)}</p></div>
         <div className="flex flex-col gap-3 sm:flex-row"><button type="submit" disabled={isSaving} className="admin-primary inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-60"><Plus size={17} />{isSaving ? "Salvando..." : editingId ? "Salvar alterações" : "Salvar OS"}</button><button type="button" disabled={isSaving} onClick={() => void saveOrder(true)} className="os-pdf-button inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold disabled:opacity-60"><Download size={17} />Salvar e gerar PDF</button></div>
       </form>}
 
