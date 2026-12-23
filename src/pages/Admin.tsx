@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ClipboardList, LayoutDashboard, LogOut, Moon, Settings, Sun } from "lucide-react";
-import { loginDeliveryAdmin } from "@/lib/client-deliveries";
+import { getAdminToken, loginDeliveryAdmin } from "@/lib/client-deliveries";
+import { supabase } from "@/integrations/supabase/client";
 import { showError, showSuccess } from "@/utils/toast";
 import FinancePanel from "@/components/FinancePanel";
 import ServiceOrdersPanel from "@/components/ServiceOrdersPanel";
@@ -25,6 +26,29 @@ export default function Admin() {
     setDisplayName(savedDisplayName);
     setDisplayNameInput(savedDisplayName);
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const loadDisplayName = async () => {
+      const { data, error } = await supabase.functions.invoke("service-orders", { body: { action: "display-name" }, headers: { "x-admin-token": getAdminToken() } });
+      if (error) return;
+      const cloudName = (data as { displayName?: string | null }).displayName;
+      if (cloudName) {
+        setDisplayName(cloudName);
+        setDisplayNameInput(cloudName);
+        return;
+      }
+      const nickname = localStorage.getItem("acioli_admin_username") || sessionStorage.getItem("acioli_admin_username") || "";
+      const legacyName = localStorage.getItem("acioli_admin_display_name");
+      if (legacyName && legacyName !== nickname) {
+        const saved = await supabase.functions.invoke("service-orders", { body: { action: "display-name", name: legacyName }, headers: { "x-admin-token": getAdminToken() } });
+        if (!saved.error) return;
+      }
+      setDisplayName(legacyName || nickname);
+      setDisplayNameInput(legacyName || nickname);
+    };
+    void loadDisplayName();
+  }, [isAuthenticated]);
 
   const toggleTheme = () => {
     const nextDark = !isDark;
@@ -56,17 +80,24 @@ export default function Admin() {
     }
   };
 
-  const saveDisplayName = (event: React.FormEvent<HTMLFormElement>) => {
+  const saveDisplayName = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const nextName = displayNameInput.trim();
     if (!nextName) {
       showError("Digite um nome para exibição.");
       return;
     }
-    localStorage.setItem("acioli_admin_display_name", nextName);
-    setDisplayName(nextName);
+    const { data, error } = await supabase.functions.invoke("service-orders", { body: { action: "display-name", name: nextName }, headers: { "x-admin-token": getAdminToken() } });
+    if (error) {
+      showError("Não foi possível salvar o nome na nuvem.");
+      return;
+    }
+    const savedName = (data as { displayName: string }).displayName;
+    localStorage.setItem("acioli_admin_display_name", savedName);
+    setDisplayName(savedName);
+    setDisplayNameInput(savedName);
     setIsSettingsOpen(false);
-    showSuccess("Nome de exibição salvo.");
+    showSuccess("Nome de exibição salvo na nuvem.");
   };
 
   const handleLogout = () => {

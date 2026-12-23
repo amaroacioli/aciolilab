@@ -24,6 +24,17 @@ serve(async req => {
 
   try {
     const body = await req.json();
+    if (body.action === 'display-name') {
+      if (body.name === undefined) {
+        const { data, error } = await db.from('delivery_admin_settings').select('display_name').eq('admin_username', adminUsername).maybeSingle();
+        if (error) throw error;
+        return response({ displayName: data?.display_name || null });
+      }
+      if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 80) return response({ error: 'Informe um nome de exibição válido.' }, 400);
+      const { data, error } = await db.from('delivery_admin_settings').upsert({ admin_username: adminUsername, display_name: body.name.trim(), updated_at: new Date().toISOString() }).select('display_name').single();
+      if (error) throw error;
+      return response({ displayName: data.display_name });
+    }
     if (body.action === 'list') {
       const { data, error } = await db.from('service_orders').select('*').order('created_at', { ascending: false });
       if (error) throw error;
