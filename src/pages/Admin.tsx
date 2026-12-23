@@ -22,9 +22,8 @@ export default function Admin() {
   useEffect(() => {
     setIsAuthenticated(Boolean(localStorage.getItem("acioli_delivery_token") || sessionStorage.getItem("acioli_delivery_token")));
     const nickname = localStorage.getItem("acioli_admin_username") || sessionStorage.getItem("acioli_admin_username") || "";
-    const savedDisplayName = localStorage.getItem("acioli_admin_display_name") || nickname;
-    setDisplayName(savedDisplayName);
-    setDisplayNameInput(savedDisplayName);
+    setDisplayName(nickname);
+    setDisplayNameInput(nickname);
   }, []);
 
   useEffect(() => {
@@ -32,21 +31,10 @@ export default function Admin() {
     const loadDisplayName = async () => {
       const { data, error } = await supabase.functions.invoke("service-orders", { body: { action: "display-name" }, headers: { "x-admin-token": getAdminToken() } });
       if (error) return;
-      const cloudName = (data as { displayName?: string | null }).displayName;
-      if (cloudName) {
-        localStorage.setItem("acioli_admin_display_name", cloudName);
-        setDisplayName(cloudName);
-        setDisplayNameInput(cloudName);
-        return;
-      }
       const nickname = localStorage.getItem("acioli_admin_username") || sessionStorage.getItem("acioli_admin_username") || "";
-      const legacyName = localStorage.getItem("acioli_admin_display_name");
-      if (legacyName && legacyName !== nickname) {
-        const saved = await supabase.functions.invoke("service-orders", { body: { action: "display-name", name: legacyName }, headers: { "x-admin-token": getAdminToken() } });
-        if (!saved.error) return;
-      }
-      setDisplayName(legacyName || nickname);
-      setDisplayNameInput(legacyName || nickname);
+      const cloudName = (data as { displayName?: string | null }).displayName || nickname;
+      setDisplayName(cloudName);
+      setDisplayNameInput(cloudName);
     };
     void loadDisplayName();
   }, [isAuthenticated]);
@@ -68,9 +56,8 @@ export default function Admin() {
       storage.setItem("acioli_admin_username", username.trim());
       otherStorage.removeItem("acioli_admin_auth");
       otherStorage.removeItem("acioli_admin_username");
-      const savedDisplayName = localStorage.getItem("acioli_admin_display_name") || username.trim();
-      setDisplayName(savedDisplayName);
-      setDisplayNameInput(savedDisplayName);
+      setDisplayName(username.trim());
+      setDisplayNameInput(username.trim());
       setIsAuthenticated(true);
       setPassword("");
       showSuccess("Acesso autorizado.");
@@ -94,7 +81,6 @@ export default function Admin() {
       return;
     }
     const savedName = (data as { displayName: string }).displayName;
-    localStorage.setItem("acioli_admin_display_name", savedName);
     setDisplayName(savedName);
     setDisplayNameInput(savedName);
     setIsSettingsOpen(false);
