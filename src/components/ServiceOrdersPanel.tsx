@@ -75,7 +75,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true): Promise<s
   doc.text("Serviços contratados e valores", 14, 41);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  const infoLines = [`Cliente: ${order.clientName}`, `Data da OS: ${formatDate(order.issueDate)}`];
+  const infoLines = [`Cliente: ${order.clientName}`, `Responsável: ${order.createdBy}`, `Data da OS: ${formatDate(order.issueDate)}`];
   infoLines.forEach((line, index) => doc.text(line, 14, 49 + index * 5));
   const selected = order.services.filter(service => service.selected);
   autoTable(doc, {
