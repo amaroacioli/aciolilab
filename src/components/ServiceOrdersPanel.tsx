@@ -36,7 +36,7 @@ const fromDb = (order: DbOrder): ServiceOrder => ({ id: order.id, orderNumber: o
 const toDateInput = (value: string) => { const digits = value.replace(/[^0-9]/g, "").slice(0, 8); return digits.length > 4 ? `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}` : digits.length > 2 ? `${digits.slice(0, 2)}/${digits.slice(2)}` : digits; };
 const newOrder = (responsible: string): OrderPayload => ({ orderNumber: `OS-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, clientName: "", clientDocument: "", clientContact: "", issueDate: formatDate(localToday()), validUntil: null, responsible, notes: "", adBudget: null, laborFee: null, services: cloneServices() });
 const defaultServiceDetails = (service: ServiceLine) => {
-  const quantity = service.quantity || 1;
+  const quantity = service.quantity ?? 1;
   const unit = service.quantityUnit || "unidades";
   const amount = `${quantity} ${unit}`;
   const templates: Record<string, string> = {
@@ -45,9 +45,9 @@ const defaultServiceDetails = (service: ServiceLine) => {
     art: `Criação de ${quantity} ${quantity === 1 ? "arte digital" : "artes digitais"} para publicação, incluindo até 2 rodadas de ajustes.`,
     carousel: `Criação de carrossel com ${quantity} ${quantity === 1 ? "lâmina" : "lâminas"}, organizado e preparado para publicação.`,
     website: `Desenvolvimento de site institucional responsivo com ${quantity} ${quantity === 1 ? "página" : "páginas"}, conforme conteúdo e estrutura alinhados. Domínio e hospedagem não inclusos.`,
-    landing: "Desenvolvimento de landing page responsiva, com conteúdo e chamada para ação definidos conforme briefing.",
-    "bio-form": "Criação de formulário ou página de links na bio para centralizar as informações e canais fornecidos pelo cliente.",
-    ads: "Configuração e gestão de campanhas nas plataformas acordadas, com acompanhamento. A verba de anúncios não está inclusa.",
+    landing: `Desenvolvimento de ${quantity} ${quantity === 1 ? "landing page responsiva" : "landing pages responsivas"}, com conteúdo e chamada para ação definidos conforme briefing.`,
+    "bio-form": `Criação de ${quantity} ${quantity === 1 ? "formulário ou página" : "formulários ou páginas"} de links na bio para centralizar os canais e informações do cliente.`,
+    ads: `Configuração e gestão de ${quantity} ${quantity === 1 ? "campanha" : "campanhas"} nas plataformas acordadas, com acompanhamento. A verba de anúncios não está inclusa.`,
   };
   return templates[service.id] || `Execução de ${amount} de ${service.name}, conforme escopo alinhado com o cliente.`;
 };
@@ -100,7 +100,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   autoTable(doc, {
     startY: 72,
     head: [["Serviço", "O que inclui / detalhes", "Observações", "Quantidade", "Valor"]],
-    body: selected.map(service => [service.name, service.description.trim() || defaultServiceDetails(service), service.details.trim() || "—", service.quantity !== null ? `${service.quantity} ${service.quantityUnit}`.trim() : "—", money((service.price || 0) * (service.quantity || 1))]),
+    body: selected.map(service => [service.name, defaultServiceDetails(service), service.details.trim() || "—", `${service.quantity ?? 1} ${service.quantityUnit}`.trim(), money((service.price || 0) * (service.quantity ?? 1))]),
     theme: "grid",
     margin: { left: 14, right: 14 },
     styles: { font: "helvetica", fontSize: 7.5, cellPadding: 2.5, textColor: navy, lineColor: [211, 204, 167], lineWidth: .2, overflow: "linebreak" },
@@ -111,7 +111,7 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   let y = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY || 72;
   y += 10;
   if (y > 260) { doc.addPage(); y = 24; }
-  const total = selected.reduce((sum, service) => sum + (service.price || 0) * (service.quantity || 1), 0);
+  const total = selected.reduce((sum, service) => sum + (service.price || 0) * (service.quantity ?? 1), 0);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.text(`Valor final: ${money(total)}`, 196, y, { align: "right" });
@@ -162,7 +162,7 @@ export default function ServiceOrdersPanel({ displayName }: { displayName: strin
   const monthOptions = useMemo(() => [...new Set(orders.flatMap(order => [order.issueDate.slice(0, 7), order.createdAt.slice(0, 7)]).filter(Boolean))].sort().reverse(), [orders]);
   const filteredOrders = useMemo(() => orders.filter(order => (monthFilter === "all" || (monthBasis === "issue" ? order.issueDate.slice(0, 7) : order.createdAt.slice(0, 7)) === monthFilter) && (activeTab !== "clients" || order.clientName === selectedClient)), [orders, monthFilter, monthBasis, activeTab, selectedClient]);
   const selectedCount = useMemo(() => draft.services.filter(service => service.selected).length, [draft.services]);
-  const estimatedTotal = useMemo(() => draft.services.filter(service => service.selected && service.price !== null).reduce((sum, service) => sum + service.price! * (service.quantity || 1), 0), [draft.services]);
+  const estimatedTotal = useMemo(() => draft.services.filter(service => service.selected && service.price !== null).reduce((sum, service) => sum + service.price! * (service.quantity ?? 1), 0), [draft.services]);
   const updateDraft = (updates: Partial<OrderPayload>) => setDraft(current => ({ ...current, ...updates }));
   const updateService = (id: string, updates: Partial<ServiceLine>) => updateDraft({ services: draft.services.map(service => service.id === id ? { ...service, ...updates } : service) });
   const addManualService = () => updateDraft({ services: [...draft.services, { id: `manual-${crypto.randomUUID()}`, name: "", description: "", selected: true, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" }] });
@@ -229,7 +229,7 @@ export default function ServiceOrdersPanel({ displayName }: { displayName: strin
             {service.selected && <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
               {service.quantityUnit && <label className="text-xs font-semibold text-zinc-500">Quantidade de {service.quantityUnit}<input type="number" min="0" step="1" value={service.quantity ?? ""} onChange={event => updateService(service.id, { quantity: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="Quantidade" /></label>}
               <label className="text-xs font-semibold text-zinc-500">Preço (R$)<input required type="number" min="0.01" step="0.01" value={service.price ?? ""} onChange={event => updateService(service.id, { price: event.target.value === "" ? null : Number(event.target.value) })} className="admin-input mt-2 w-full rounded-lg border px-3 py-2.5 text-sm" placeholder="0,00" /></label>
-              <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">O que inclui / detalhes<textarea rows={2} value={service.description} onChange={event => updateService(service.id, { description: event.target.value })} className="admin-input mt-2 w-full resize-y rounded-lg border px-3 py-2.5 text-sm" placeholder="Deixe em branco para usar a descrição padrão" /></label>
+              <div className="sm:col-span-2"><p className="text-xs font-semibold text-zinc-500">O que inclui / detalhes</p><p className="admin-input mt-2 rounded-lg border px-3 py-2.5 text-sm leading-relaxed">{defaultServiceDetails(service)}</p></div>
               <label className="text-xs font-semibold text-zinc-500 sm:col-span-2">Observações (opcional)<textarea rows={2} value={service.details} onChange={event => updateService(service.id, { details: event.target.value })} className="admin-input mt-2 w-full resize-y rounded-lg border px-3 py-2.5 text-sm" placeholder="Anotações adicionais sobre este serviço" /></label>
             </div>}
           </article>)}</div>
