@@ -66,6 +66,9 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.text("ORDEM DE SERVIÇO · GUIA DO CLIENTE", 36, 19);
+  doc.setFontSize(8.5);
+  doc.text("CNPJ: 54.946.855/0001-39", 36, 25);
+  doc.setFontSize(10);
   doc.text(order.orderNumber, 196, 17, { align: "right" });
   doc.setDrawColor(...navy);
   doc.setLineWidth(.6);
@@ -96,10 +99,6 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.text(`Preço final: ${money(total)}`, 196, y, { align: "right" });
-  doc.setDrawColor(...navy);
-  doc.line(14, 278, 196, 278);
-  doc.setFontSize(9);
-  doc.text("CNPJ: 54.946.855/0001-39", 105, 287, { align: "center" });
   const url = URL.createObjectURL(doc.output("blob"));
   if (download) {
     const link = document.createElement("a");
