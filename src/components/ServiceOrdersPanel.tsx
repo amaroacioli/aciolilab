@@ -15,8 +15,9 @@ const serviceTemplates: ServiceLine[] = [
   { id: "video", name: "Vídeo", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
   { id: "extra-visit", name: "Visita adicional de gravação", description: "", selected: false, quantity: 1, quantityUnit: "visitas", details: "", price: null, priceNote: "", priceUnit: "cada" },
   { id: "art", name: "Arte avulsa", description: "", selected: false, quantity: 1, quantityUnit: "artes", details: "", price: null, priceNote: "", priceUnit: "cada" },
-  { id: "carousel", name: "Carrossel", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
+  { id: "carousel", name: "Carrossel", description: "", selected: false, quantity: 1, quantityUnit: "páginas", details: "", price: null, priceNote: "", priceUnit: "cada" },
   { id: "website", name: "Site institucional", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
+  { id: "changes", name: "Alterações", description: "", selected: false, quantity: 1, quantityUnit: "alterações", details: "", price: null, priceNote: "", priceUnit: "cada" },
   { id: "landing", name: "Landing page", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
   { id: "bio-form", name: "Formulário / Link na bio", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
   { id: "ads", name: "Gestão de tráfego pago", description: "", selected: false, quantity: 1, quantityUnit: "unidades", details: "", price: null, priceNote: "", priceUnit: "cada" },
@@ -43,8 +44,9 @@ const defaultServiceDetails = (service: ServiceLine) => {
     video: `Produção e edição de ${quantity} ${quantity === 1 ? "vídeo" : "vídeos"}, com entrega digital do material final.`,
     "extra-visit": `${quantity} ${quantity === 1 ? "visita" : "visitas"} de gravação para captação de conteúdo em local combinado.`,
     art: `Criação de ${quantity} ${quantity === 1 ? "arte digital" : "artes digitais"} para publicação, incluindo até 2 rodadas de ajustes.`,
-    carousel: `Criação de carrossel com ${quantity} ${quantity === 1 ? "lâmina" : "lâminas"}, organizado e preparado para publicação.`,
-    website: `Desenvolvimento de site institucional responsivo com ${quantity} ${quantity === 1 ? "página" : "páginas"}, conforme conteúdo e estrutura alinhados. Domínio e hospedagem não inclusos.`,
+    carousel: `Criação de carrossel com ${quantity} ${quantity === 1 ? "página" : "páginas"}, organizado e preparado para publicação.`,
+    website: "Desenvolvimento de site institucional responsivo, com estrutura e conteúdo alinhados. Domínio e hospedagem não inclusos.",
+    changes: `Realização de ${quantity} ${quantity === 1 ? "alteração solicitada" : "alterações solicitadas"}, conforme ajustes acordados para o serviço.`,
     landing: `Desenvolvimento de ${quantity} ${quantity === 1 ? "landing page responsiva" : "landing pages responsivas"}, com conteúdo e chamada para ação definidos conforme briefing.`,
     "bio-form": `Criação de ${quantity} ${quantity === 1 ? "formulário ou página" : "formulários ou páginas"} de links na bio para centralizar os canais e informações do cliente.`,
     ads: `Configuração e gestão de ${quantity} ${quantity === 1 ? "campanha" : "campanhas"} nas plataformas acordadas, com acompanhamento. A verba de anúncios não está inclusa.`,
@@ -208,7 +210,7 @@ export default function ServiceOrdersPanel({ displayName }: { displayName: strin
   };
 
   return <section className="service-orders-panel space-y-7">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.2em] text-[#00c868]">DOCUMENTOS DE CLIENTE</p><h2 className="mt-2 text-3xl font-bold text-white">Ordens de serviço</h2><p className="mt-2 text-sm text-zinc-400">Consulte as OS por mês ou cliente.</p></div>{activeTab === "orders" && <button type="button" onClick={resetDraft} className="admin-primary inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"><FilePlus2 size={17} />Nova OS</button>}</header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.2em] text-[#00c868]">DOCUMENTOS DO CLIENTE</p><h2 className="mt-2 text-3xl font-bold text-white">Ordens de serviço</h2><p className="mt-2 text-sm text-zinc-400">Consulte as OS por mês ou cliente.</p></div>{activeTab === "orders" && <button type="button" onClick={resetDraft} className="admin-primary inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold"><FilePlus2 size={17} />Nova OS</button>}</header>
     <nav className="flex flex-wrap gap-2 border-b border-[#011d44]/15 pb-3"><button type="button" onClick={() => setActiveTab("orders")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "orders" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>Nova OS</button><button type="button" onClick={() => setActiveTab("saved")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "saved" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>OS salvas</button><button type="button" onClick={() => setActiveTab("clients")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "clients" ? "bg-[#011d44] text-[#f7f0d6]" : "text-zinc-500"}`}>Clientes</button></nav>
     <div className="flex flex-wrap items-end gap-3 rounded-xl border border-[#011d44]/15 bg-[#f7f0d6]/50 p-4">
       <label className="text-xs font-semibold text-zinc-500">Mês<select value={monthFilter} onChange={event => setMonthFilter(event.target.value)} className="admin-input mt-1 block min-w-48 rounded-lg border px-3 py-2 text-sm"><option value="all">Todos os meses</option>{monthOptions.map(month => <option key={month} value={month}>{new Date(`${month}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</option>)}</select></label>
