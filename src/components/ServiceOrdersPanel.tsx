@@ -103,8 +103,8 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   const selected = order.services.filter(service => service.selected);
   autoTable(doc, {
     startY: 72,
-    head: [["Serviço", "O que inclui / detalhes", "Observações", "Quantidade", "Valor"]],
-    body: selected.map(service => [service.name, defaultServiceDetails(service), service.details.trim() || "—", `${service.quantity ?? 1} ${service.quantityUnit}`.trim(), money((service.price || 0) * (service.quantity ?? 1))]),
+    head: [["Serviço", "O que inclui / detalhes", "Quantidade", "Valor"]],
+    body: selected.map(service => [service.name, defaultServiceDetails(service), `${service.quantity ?? 1} ${service.quantityUnit}`.trim(), money((service.price || 0) * (service.quantity ?? 1))]),
     theme: "grid",
     margin: { left: 14, right: 14 },
     styles: { font: "helvetica", fontSize: 7.5, cellPadding: 2.5, textColor: navy, lineColor: [211, 204, 167], lineWidth: .2, overflow: "linebreak" },
