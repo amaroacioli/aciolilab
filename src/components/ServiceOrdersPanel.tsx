@@ -119,6 +119,19 @@ async function generateOrderPdf(order: ServiceOrder, download = true, responsibl
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
   doc.text(`Valor final: ${money(total)}`, 196, y, { align: "right" });
+
+  y += 12;
+  if (y > 260) { doc.addPage(); y = 24; }
+  if (order.notes && order.notes.trim()) {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.text("Observações", 105, y, { align: "center" });
+    y += 6;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    const lines = doc.splitTextToSize(order.notes.trim(), 180);
+    doc.text(lines, 105, y, { align: "center" });
+  }
   const url = URL.createObjectURL(doc.output("blob"));
   if (download) {
     const link = document.createElement("a");
