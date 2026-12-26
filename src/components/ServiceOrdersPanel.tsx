@@ -198,7 +198,7 @@ export default function ServiceOrdersPanel({ displayName }: { displayName: strin
     if (!issueDate) { showError("Informe uma data válida para a OS no formato dd/mm/aaaa."); return; }
     if (draft.validUntil && !validUntil) { showError("Informe uma validade válida no formato dd/mm/aaaa."); return; }
     if (draft.services.some(service => service.selected && (!service.name.trim() || service.price === null || service.price <= 0))) { showError("Informe o nome e o preço de cada serviço selecionado."); return; }
-    const payload = { ...draft, issueDate, validUntil, id: editingId || undefined, clientDocument: "", clientContact: "", responsible: "", notes: "", adBudget: null, laborFee: null };
+    const payload = { ...draft, issueDate, validUntil, id: editingId || undefined, clientDocument: "", clientContact: "", responsible: "", adBudget: null, laborFee: null };
     setIsSaving(true);
     try {
       const result = await request({ action: "save", order: payload });
@@ -251,6 +251,8 @@ export default function ServiceOrdersPanel({ displayName }: { displayName: strin
             </div>}
           </article>)}</div>
         </div>
+
+        <div className="space-y-3"><div className="flex items-end justify-between gap-3 border-b pb-3"><div><h3 className="text-xl font-bold text-white">Observações da OS</h3><p className="mt-1 text-xs text-zinc-500">Informações adicionais que aparecerão no PDF.</p></div></div><textarea rows={3} value={draft.notes} onChange={event => updateDraft({ notes: event.target.value })} className="admin-input w-full resize-y rounded-lg border px-3 py-2.5 text-sm" placeholder="Observações gerais da ordem de serviço..." /></div>
 
         <div className="os-total rounded-xl border p-4"><p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Valor final</p><p className="mt-1 text-2xl font-bold text-white">{money(estimatedTotal)}</p></div>
         <div className="flex flex-col gap-3 sm:flex-row"><button type="submit" disabled={isSaving} className="admin-primary inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-60"><Plus size={17} />{isSaving ? "Salvando..." : editingId ? "Salvar alterações" : "Salvar OS"}</button><button type="button" disabled={isSaving} onClick={() => void saveOrder(true)} className="os-pdf-button inline-flex flex-1 items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold disabled:opacity-60"><Download size={17} />Salvar e gerar PDF</button></div>
